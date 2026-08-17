@@ -1,0 +1,55 @@
+###############################################################################
+# ITME EnergiKompas – Notification Delivery
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Defines the shared notification switch and delivery method used by every
+#   ITME EnergiKompas notification category, including EV notifications.
+#
+# Dependencies:
+#   input_boolean.itme_energikompas_notification_enable
+#   input_select.itme_energikompas_notification_method
+#   input_text.itme_energikompas_notification_service
+#   script.itme_energikompas_send_notification
+#
+# Version:
+#   1.1.0
+#
+# Change History:
+#   1.0.0 - Initial shared notification delivery card.
+#   1.1.0 - Added guidance for configurable notify service.
+###############################################################################
+
+type: vertical-stack
+
+cards:
+
+  - type: entities
+    show_header_toggle: false
+    entities:
+
+      - entity: input_boolean.itme_energikompas_notification_enable
+        name: Aktiver notifikationer
+        icon: mdi:bell-check-outline
+
+      - entity: input_select.itme_energikompas_notification_method
+        name: Notifikationstype
+        icon: mdi:message-cog-outline
+
+      - entity: input_text.itme_energikompas_notification_service
+        name: Notify-service
+        icon: mdi:cellphone-message
+
+  - type: markdown
+    content: |
+      **Notify-service**
+
+      Ved brug af **Notify Service** skal du angive den Home Assistant
+      notify-tjeneste, som ITME EnergiKompas skal sende notifikationer til.
+
+      Eksempel:
+
+       the mobile notification service created by Home Assistant
+
+      Find din notify-service under:
+
+      **Udviklerværktøjer → Handlinger** og søg efter `notify.mobile_app`.

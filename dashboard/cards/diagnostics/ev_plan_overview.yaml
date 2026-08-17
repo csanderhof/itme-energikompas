@@ -1,0 +1,26 @@
+# ITME EnergiKompas Diagnostics – EV Plan Overview
+# Version: 1.1.0
+
+type: entities
+title: Ladeplan
+show_header_toggle: false
+entities:
+  - entity: sensor.itme_energikompas_ev_planstatus
+    name: Status
+    icon: mdi:calendar-clock
+
+  - entity: binary_sensor.itme_energikompas_ev_ladeplan_klar
+    name: Plan klar
+    icon: mdi:calendar-check
+
+  - entity: binary_sensor.itme_energikompas_ev_kan_naa_deadline
+    name: Deadline kan nås
+    icon: mdi:clock-check-outline
+
+  - entity: sensor.itme_energikompas_ev_ladevarighed
+    name: Varighed
+    icon: mdi:timer-outline
+
+  - entity: sensor.itme_energikompas_ev_estimeret_ladepris
+    name: Planlagt pris
+    icon: mdi:cash-clock

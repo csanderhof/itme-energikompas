@@ -1,0 +1,28 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – Charging Calculation Engine
+# Version: 1.0.0
+###############################################################################
+
+type: entities
+title: Calculation Engine
+show_header_toggle: false
+entities:
+  - entity: sensor.itme_energikompas_ev_noedvendig_batterienergi
+    name: Batterienergi
+    icon: mdi:car-battery
+
+  - entity: sensor.itme_energikompas_ev_noedvendig_netenergi
+    name: Netenergi
+    icon: mdi:transmission-tower-export
+
+  - entity: sensor.itme_energikompas_ev_estimeret_ladetid
+    name: Estimeret ladetid
+    icon: mdi:timer-outline
+
+  - entity: sensor.itme_energikompas_ev_tilgaengelig_tid
+    name: Tilgængelig tid
+    icon: mdi:clock-outline
+
+  - entity: binary_sensor.itme_energikompas_ev_kan_naa_deadline
+    name: Deadline kan nås
+    icon: mdi:clock-check-outline

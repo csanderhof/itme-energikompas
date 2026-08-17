@@ -1,0 +1,8 @@
+# ITME Energikompas Diagnostics – MQTT WiFi
+# Version: 1.0.0
+
+type: tile
+entity: sensor.itme_energikompas_wifi_signal
+name: WiFi-signal
+icon: mdi:wifi
+vertical: false

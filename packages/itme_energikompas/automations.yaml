@@ -1,0 +1,579 @@
+###############################################################################
+# ITME EnergiKompas
+# Automation: Intelligent EV Notification – Phase 1
+# Entity: automation.itme_energikompas_intelligent_ev_notification
+# Version: 2.1.0
+#
+# Purpose:
+#   Sends event-based EV notifications from the existing Charging Planner,
+#   Decision Engine and Plan Lifecycle.
+#
+# Stable release:
+#   v1.24.0 fixes integer formatting of waiting time and marks Phase 1 as
+#   feature complete.
+#
+# Events:
+#   PLAN_CREATED
+#   PLAN_CHANGED
+#   CHARGE_NOW
+#   PLAN_CANCELLED
+#   DEADLINE_IMPOSSIBLE
+#
+# Duplicate protection:
+#   input_text.itme_energikompas_ev_intelligent_notification_last_id
+#
+# Last notified plan start:
+#   input_text.itme_energikompas_ev_intelligent_notification_last_plan_start
+###############################################################################
+
+- id: itme_energikompas_notify_ev_charging_now
+  alias: "ITME EnergiKompas – Intelligent elbilnotifikation"
+  description: >-
+    Sender hændelsesbaserede EV-notifikationer ved ny eller væsentligt ændret
+    ladeplan, anbefalet ladestart, annulleret plan eller uopnåelig deadline.
+  mode: queued
+  max: 10
+
+  triggers:
+    ###########################################################################
+    # Ny eller ændret ladeplan
+    ###########################################################################
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_plan_id
+      id: plan_changed
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_planlagt_ladestart
+      id: plan_start_changed
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_planlagt_ladeslut
+      id: plan_end_changed
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_plan_lifecycle
+      to: "PLANNED"
+      id: lifecycle_planned
+
+    ###########################################################################
+    # Planlagt start er nået
+    ###########################################################################
+    - trigger: state
+      entity_id: binary_sensor.itme_energikompas_ev_ladning_anbefalet
+      to: "on"
+      id: charge_now
+
+    ###########################################################################
+    # En plan forsvinder uden at være afsluttet
+    ###########################################################################
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_plan_lifecycle
+      to: "IDLE"
+      id: plan_cancelled
+
+    ###########################################################################
+    # Deadline kan ikke overholdes
+    ###########################################################################
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_beslutning
+      attribute: kode
+      to: "DEADLINE_IMPOSSIBLE"
+      id: deadline_unreachable
+
+  conditions:
+    - condition: state
+      entity_id: input_boolean.itme_energikompas_notification_enable
+      state: "on"
+
+  actions:
+    ###########################################################################
+    # Let the planner publish Plan ID, start, end and prices as one coherent
+    # snapshot before the notification conditions are evaluated.
+    ###########################################################################
+    - delay:
+        seconds: 2
+
+    - variables:
+        plan_start: >-
+          {{ states('sensor.itme_energikompas_ev_planlagt_ladestart') }}
+
+        plan_end: >-
+          {{ states('sensor.itme_energikompas_ev_planlagt_ladeslut') }}
+
+        average_price: >-
+          {{
+            states('sensor.itme_energikompas_ev_gennemsnitlig_ladepris')
+            | float(0)
+            | round(2)
+          }}
+
+        estimated_cost: >-
+          {{
+            states('sensor.itme_energikompas_ev_estimeret_ladepris')
+            | float(0)
+            | round(2)
+          }}
+
+        current_price: >-
+          {{
+            states('sensor.itme_energikompas_aktuel_elpris')
+            | float(0)
+            | round(2)
+          }}
+
+        minutes_until_start: >-
+          {% if
+            plan_start not in ['unknown', 'unavailable', 'none', '']
+          %}
+            {{
+              (
+                (
+                  as_timestamp(as_datetime(plan_start))
+                  - as_timestamp(now())
+                ) / 60
+              )
+              | round(0)
+              | int
+            }}
+          {% else %}
+            999999
+          {% endif %}
+
+        previous_notified_start: >-
+          {{
+            states(
+              'input_text.itme_energikompas_ev_intelligent_notification_last_plan_start'
+            ) | trim
+          }}
+
+        plan_start_shift_seconds: >-
+          {% if
+            plan_start not in ['unknown', 'unavailable', 'none', '']
+            and previous_notified_start
+              not in ['unknown', 'unavailable', 'none', '']
+          %}
+            {{
+              (
+                as_timestamp(as_datetime(plan_start))
+                - as_timestamp(as_datetime(previous_notified_start))
+              ) | abs | round(0) | int
+            }}
+          {% else %}
+            999999
+          {% endif %}
+
+    - choose:
+        #######################################################################
+        # Event 1 and 2 – New or materially changed plan
+        #######################################################################
+        - conditions:
+            - condition: trigger
+              id:
+                - plan_changed
+                - plan_start_changed
+                - plan_end_changed
+                - lifecycle_planned
+
+            - condition: template
+              value_template: >-
+                {{
+                  states('sensor.itme_energikompas_ev_plan_id')
+                    not in ['unknown', 'unavailable', 'none', '']
+                  and plan_start
+                    not in ['unknown', 'unavailable', 'none', '']
+                  and plan_end
+                    not in ['unknown', 'unavailable', 'none', '']
+                  and (
+                    previous_notified_start == ''
+                    or plan_start_shift_seconds >= 900
+                  )
+                  and minutes_until_start > 15
+                }}
+
+          sequence:
+            - variables:
+                is_new_plan: >-
+                  {{ previous_notified_start == '' }}
+
+                event_id: >-
+                  {{
+                    (
+                      'PLAN_CREATED|'
+                      if is_new_plan
+                      else 'PLAN_CHANGED|'
+                    )
+                    ~ states('sensor.itme_energikompas_ev_plan_id')
+                    ~ '|'
+                    ~ plan_start
+                    ~ '|'
+                    ~ plan_end
+                  }}
+
+                notification_title: >-
+                  {% if is_new_plan %}
+                    🚗 Ny ladeplan beregnet
+                  {% else %}
+                    🚗 Ladeplan opdateret
+                  {% endif %}
+
+                notification_message: >-
+                  {% if is_new_plan %}
+                    ITME EnergiKompas har beregnet en ny ladeplan.
+                  {% else %}
+                    ITME EnergiKompas har ændret ladeplanens start med mindst 15 minutter.
+                  {% endif %}
+
+                  Anbefalet start:
+                  {{ as_local(as_datetime(plan_start)).strftime('%d-%m %H:%M') }}
+
+                  Planlagt afslutning:
+                  {{ as_local(as_datetime(plan_end)).strftime('%d-%m %H:%M') }}
+
+                  Starter om:
+                  {% set whole_minutes = minutes_until_start | int %}
+                  {% if whole_minutes >= 60 %}
+                  {{ (whole_minutes // 60) | int }} timer og
+                  {{ (whole_minutes % 60) | int }} minutter
+                  {% else %}
+                  {{ whole_minutes }} minutter
+                  {% endif %}
+
+                  Forventet gennemsnitspris:
+                  {{ average_price }} kr./kWh
+
+                  Forventet ladepris:
+                  {{ estimated_cost }} kr.
+
+            - condition: template
+              value_template: >-
+                {{
+                  event_id
+                  != states(
+                    'input_text.itme_energikompas_ev_intelligent_notification_last_id'
+                  )
+                }}
+
+            - action: script.itme_energikompas_send_notification
+              data:
+                title: "{{ notification_title }}"
+                message: "{{ notification_message }}"
+
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.itme_energikompas_ev_intelligent_notification_last_id
+              data:
+                value: "{{ event_id }}"
+
+            - action: input_text.set_value
+              target:
+                entity_id: >-
+                  input_text.itme_energikompas_ev_intelligent_notification_last_plan_start
+              data:
+                value: "{{ plan_start }}"
+
+        #######################################################################
+        # Event 3 – Recommended charging start reached
+        #######################################################################
+        - conditions:
+            - condition: trigger
+              id: charge_now
+
+            - condition: template
+              value_template: >-
+                {{
+                  trigger.from_state is not none
+                  and trigger.from_state.state != 'on'
+                  and trigger.to_state is not none
+                  and trigger.to_state.state == 'on'
+                }}
+
+          sequence:
+            - variables:
+                event_id: >-
+                  CHARGE_NOW|{{ plan_start }}|{{ plan_end }}
+
+                notification_message: >-
+                  Det er nu det anbefalede tidspunkt at oplade elbilen.
+
+                  {% if
+                    plan_start not in ['unknown', 'unavailable', 'none', '']
+                  %}
+                  Planlagt start:
+                  {{ as_local(as_datetime(plan_start)).strftime('%d-%m %H:%M') }}
+                  {% endif %}
+
+                  Aktuel elpris:
+                  {{ current_price }} kr./kWh
+
+                  Forventet gennemsnitspris under opladning:
+                  {{ average_price }} kr./kWh
+
+                  Planlagt afslutning:
+                  {% if plan_end
+                    not in ['unknown', 'unavailable', 'none', ''] %}
+                  {{ as_local(as_datetime(plan_end)).strftime('%d-%m %H:%M') }}
+                  {% else %}
+                  Ukendt
+                  {% endif %}
+
+                  Forventet ladepris:
+                  {{ estimated_cost }} kr.
+
+            - condition: template
+              value_template: >-
+                {{
+                  event_id
+                  != states(
+                    'input_text.itme_energikompas_ev_intelligent_notification_last_id'
+                  )
+                }}
+
+            - action: script.itme_energikompas_send_notification
+              data:
+                title: "🚗 Oplad bilen nu"
+                message: "{{ notification_message }}"
+
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.itme_energikompas_ev_intelligent_notification_last_id
+              data:
+                value: "{{ event_id }}"
+
+        #######################################################################
+        # Event 4 – Planned session cancelled
+        #######################################################################
+        - conditions:
+            - condition: trigger
+              id: plan_cancelled
+
+            - condition: template
+              value_template: >-
+                {{
+                  trigger.from_state is not none
+                  and trigger.from_state.state in ['PLANNED', 'ACTIVE']
+                }}
+
+          sequence:
+            - variables:
+                event_id: >-
+                  PLAN_CANCELLED|{{
+                    trigger.from_state.last_changed.isoformat()
+                  }}
+
+            - condition: template
+              value_template: >-
+                {{
+                  event_id
+                  != states(
+                    'input_text.itme_energikompas_ev_intelligent_notification_last_id'
+                  )
+                }}
+
+            - action: script.itme_energikompas_send_notification
+              data:
+                title: "🚗 Ladeplan annulleret"
+                message: >-
+                  Der findes ikke længere en aktiv ladeplan.
+
+                  ITME EnergiKompas opretter automatisk en ny plan, når betingelserne igen
+                  er opfyldt.
+
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.itme_energikompas_ev_intelligent_notification_last_id
+              data:
+                value: "{{ event_id }}"
+
+            - action: input_text.set_value
+              target:
+                entity_id: >-
+                  input_text.itme_energikompas_ev_intelligent_notification_last_plan_start
+              data:
+                value: ""
+
+        #######################################################################
+        # Event 5 – Deadline cannot be reached
+        #######################################################################
+        - conditions:
+            - condition: trigger
+              id: deadline_unreachable
+
+          sequence:
+            - variables:
+                event_id: >-
+                  DEADLINE_IMPOSSIBLE|{{
+                    states('sensor.itme_energikompas_ev_ladefrist')
+                  }}
+
+            - condition: template
+              value_template: >-
+                {{
+                  event_id
+                  != states(
+                    'input_text.itme_energikompas_ev_intelligent_notification_last_id'
+                  )
+                }}
+
+            - action: script.itme_energikompas_send_notification
+              data:
+                title: "⚠️ Opladning kan ikke nås"
+                message: >-
+                  Den ønskede sluttid kan ikke overholdes med de aktuelle
+                  indstillinger.
+
+                  Deadline:
+                  {% set deadline = states('sensor.itme_energikompas_ev_ladefrist') %}
+                  {% if deadline
+                    not in ['unknown', 'unavailable', 'none', ''] %}
+                  {{ as_local(as_datetime(deadline)).strftime('%d-%m %H:%M') }}
+                  {% else %}
+                  Ukendt
+                  {% endif %}
+
+                  Overvej at flytte deadline, reducere energibehovet eller starte
+                  opladningen tidligere.
+
+            - action: input_text.set_value
+              target:
+                entity_id: input_text.itme_energikompas_ev_intelligent_notification_last_id
+              data:
+                value: "{{ event_id }}"
+
+
+###############################################################################
+# ITME EnergiKompas
+# Automation: Connection Monitor
+# Entity: automation.itme_energikompas_connection_monitor
+# Version: 1.0.0
+#
+# Formål:
+# Overvåger Saveeye-målerens MQTT-forbindelse gennem sensoren
+# sensor.itme_energikompas_seneste_maling.
+#
+# Offline:
+# Sensoren bliver unavailable, når MQTT-sensorens expire_after udløber.
+#
+# Online igen:
+# Sensoren skifter fra unavailable til et gyldigt tidsstempel, når en ny
+# MQTT-meddelelse modtages.
+###############################################################################
+
+- id: itme_energikompas_connection_monitor
+  alias: "ITME EnergiKompas – Forbindelsesovervågning"
+  description: >-
+    Sender en notifikation, når Saveeye-måleren går offline, og når den efterfølgende
+    kommer online igen.
+  mode: single
+
+  triggers:
+    ###########################################################################
+    # ITME EnergiKompas offline
+    ###########################################################################
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_last_measurement
+      to: "unavailable"
+      id: offline
+
+    ###########################################################################
+    # ITME EnergiKompas online igen
+    ###########################################################################
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_last_measurement
+      from: "unavailable"
+      id: online_again
+
+  conditions: []
+
+  actions:
+    - choose:
+        #######################################################################
+        # Håndter offline-hændelse
+        #######################################################################
+
+        - conditions:
+            - condition: trigger
+              id: offline
+
+          sequence:
+            - if:
+                - condition: state
+                  entity_id: input_boolean.itme_energikompas_notification_meter_offline
+                  state: "on"
+
+              then:
+                - action: script.itme_energikompas_send_notification
+                  data:
+                    title: "ITME EnergiKompas – Måleren er offline"
+                    message: >-
+                      Saveeye-måleren har ikke leveret nye målinger i mindst
+                      5 minutter.
+
+                      Seneste kendte målingstidspunkt kan ikke længere
+                      bekræftes, fordi forbindelsessensoren nu er unavailable.
+
+                      Kontrollér Saveeye-enheden, strømforsyningen,
+                      Wi-Fi-forbindelsen og MQTT-forbindelsen.
+
+        #######################################################################
+        # Håndter online igen-hændelse
+        #######################################################################
+
+        - conditions:
+            - condition: trigger
+              id: online_again
+
+            - condition: template
+              value_template: >-
+                {{
+                  trigger.to_state is not none
+                  and trigger.to_state.state
+                    not in ['unknown', 'unavailable', 'none', '']
+                }}
+
+          sequence:
+            - if:
+                - condition: state
+                  entity_id: input_boolean.itme_energikompas_notification_meter_offline
+                  state: "on"
+
+              then:
+                - action: script.itme_energikompas_send_notification
+                  data:
+                    title: "ITME EnergiKompas – Måleren er online igen"
+                    message: >-
+                      Saveeye-måleren leverer igen nye målinger.
+
+                      Første nye måling blev registreret:
+                      {{ trigger.to_state.state }}
+
+                      MQTT-forbindelsen til Saveeye-måleren fungerer igen.
+
+
+###############################################################################
+# ITME EnergiKompas
+# Automation: Daily Energy Summary
+# Version: 1.0.1
+###############################################################################
+
+- id: itme_energikompas_daily_energy_summary
+  alias: "ITME EnergiKompas – Send daglig energioversigt"
+  description: "Sender én samlet energioversigt på det valgte tidspunkt."
+  mode: single
+
+  triggers:
+    - trigger: time
+      at: input_datetime.itme_energikompas_daily_energy_summary_time
+
+  conditions:
+    - condition: state
+      entity_id: input_boolean.itme_energikompas_notification_daily
+      state: "on"
+
+    - condition: state
+      entity_id: input_boolean.itme_energikompas_notification_enable
+      state: "on"
+
+  actions:
+    - action: script.itme_energikompas_daily_energy_summary

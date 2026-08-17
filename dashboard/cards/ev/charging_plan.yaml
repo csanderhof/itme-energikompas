@@ -1,0 +1,27 @@
+###############################################################################
+# ITME EnergiKompas EV – Charging Plan
+# Version: 1.0.0
+###############################################################################
+
+type: entities
+show_header_toggle: false
+entities:
+  - entity: sensor.itme_energikompas_ev_planlagt_ladestart
+    name: Planlagt start
+    icon: mdi:clock-start
+
+  - entity: sensor.itme_energikompas_ev_planlagt_ladeslut
+    name: Planlagt slut
+    icon: mdi:clock-end
+
+  - entity: sensor.itme_energikompas_ev_ladefrist
+    name: Deadline
+    icon: mdi:battery-clock-outline
+
+  - entity: sensor.itme_energikompas_ev_estimeret_ladepris
+    name: Estimeret pris
+    icon: mdi:cash-clock
+
+  - entity: sensor.itme_energikompas_ev_estimeret_ladetid
+    name: Estimeret ladetid
+    icon: mdi:timer-outline

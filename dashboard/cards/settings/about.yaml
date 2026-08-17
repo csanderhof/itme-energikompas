@@ -1,0 +1,35 @@
+###############################################################################
+# ITME EnergiKompas – About
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Provides compact information about the ITME EnergiKompas dashboard architecture and
+#   the current settings-view implementation.
+#
+#   Operational status information is intentionally excluded because it is
+#   already available in the System Status, Diagnostics and Health views.
+#
+# Dependencies:
+#   Home Assistant Markdown Card
+#
+# Used By:
+#   dashboard/views/06_settings.yaml
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial compact About module.
+###############################################################################
+
+type: markdown
+
+content: |
+  ## Om ITME EnergiKompas
+
+  **Dashboardstatus:** Under udvikling  
+  **Settings-view:** 2.0.0  
+  **Konfiguration:** YAML  
+  **Primært layout:** Desktop  
+  **Dashboardstruktur:** Modulopdelt  
+
+  ITME EnergiKompas samler energi-, pris-, EV- og systemdata i Home Assistant.

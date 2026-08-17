@@ -1,0 +1,66 @@
+###############################################################################
+# ITME EnergiKompas – Nord Pool Configuration
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Provides ITME EnergiKompas-specific Nord Pool configuration and guidance for
+#   configuring the official Nord Pool integration in Home Assistant.
+#
+# Dependencies:
+#   input_text.itme_energikompas_nordpool_config_entry
+#   input_select.itme_energikompas_nordpool_area
+#   input_text.itme_energikompas_nordpool_current_price_source
+#   input_text.itme_energikompas_nordpool_tomorrow_available_source
+#
+# Used By:
+#   dashboard/views/06_settings.yaml
+#
+# Version:
+#   1.3.0
+#
+# Change History:
+#   1.0.0 - Initial Nord Pool status module.
+#   1.1.0 - Replaced duplicated price status with configuration guidance.
+#   1.2.0 - Added configurable Nord Pool Config Entry and price area.
+#   1.2.1 - Combined Nord Pool guidance into a single information card.
+#   1.3.0 - Added configurable Nord Pool source entities.
+###############################################################################
+
+type: vertical-stack
+
+cards:
+
+  - type: markdown
+    content: |
+      ## Nord Pool
+
+      ITME EnergiKompas bruger den officielle Nord Pool-integration i Home Assistant
+      til at hente elpriser.
+
+      For konfiguration af Nord Pool, vælg:
+
+      **Indstillinger → Enheder & Tjenester → Nord Pool → de tre prikker → Genkonfigurer**
+
+      **Prisområder**
+
+      - **DK1** = Vestdanmark
+      - **DK2** = Østdanmark
+
+      De to kilde-entiteter nedenfor bruges af ITME EnergiKompas til henholdsvis
+      aktuel spotpris og status for morgendagens priser.
+
+  - type: entities
+    title: ITME EnergiKompas Nord Pool indstillinger
+    show_header_toggle: false
+    entities:
+
+      - entity: input_text.itme_energikompas_nordpool_config_entry
+        name: Nord Pool Config Entry
+
+      - entity: input_select.itme_energikompas_nordpool_area
+        name: Prisområde
+
+      - entity: input_text.itme_energikompas_nordpool_current_price_source
+        name: Aktuel pris-kilde
+
+      - entity: input_text.itme_energikompas_nordpool_tomorrow_available_source
+        name: Morgendagens priser klar-kilde

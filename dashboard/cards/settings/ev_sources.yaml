@@ -1,0 +1,54 @@
+###############################################################################
+# ITME EnergiKompas – EV Data Source Settings
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Allows the user to map entities from a vehicle or charger integration to
+#   the normalized ITME EnergiKompas EV entities.
+#
+# Data Sources:
+#   input_text.itme_energikompas_ev_ladeeffekt_kilde
+#   input_text.itme_energikompas_ev_tilsluttet_kilde
+#   input_text.itme_energikompas_ev_batteriniveau_kilde
+#
+# Dependencies:
+#   Home Assistant Entities Card
+#
+# Used By:
+#   dashboard/views/06_settings.yaml
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial EV source mapping settings.
+###############################################################################
+
+type: entities
+title: EV-datakilder
+show_header_toggle: false
+
+entities:
+
+  #############################################################################
+  # Charging Power Source
+  #############################################################################
+
+  - entity: input_text.itme_energikompas_ev_ladeeffekt_kilde
+    name: Kilde til ladeeffekt
+    icon: mdi:ev-station
+
+  #############################################################################
+  # Connection State Source
+  #############################################################################
+
+  - entity: input_text.itme_energikompas_ev_tilsluttet_kilde
+    name: Kilde til tilslutningsstatus
+    icon: mdi:power-plug
+
+  #############################################################################
+  # Battery State of Charge Source
+  #############################################################################
+
+  - entity: input_text.itme_energikompas_ev_batteriniveau_kilde
+    name: Kilde til batteriniveau
+    icon: mdi:battery

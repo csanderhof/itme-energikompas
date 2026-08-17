@@ -1,0 +1,37 @@
+###############################################################################
+# ITME EnergiKompas – Quick Actions
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Provides only the most common user actions from the System Status view.
+#
+# Version:
+#   1.0.1
+###############################################################################
+
+type: grid
+columns: 3
+square: false
+cards:
+  - type: button
+    entity: input_button.itme_energikompas_ev_genberegn_ladeplan
+    name: Genberegn ladeplan
+    icon: mdi:refresh
+    show_state: false
+    tap_action:
+      action: toggle
+
+  - type: button
+    name: Diagnostik
+    icon: mdi:stethoscope
+    show_state: false
+    tap_action:
+      action: navigate
+      navigation_path: /itme-energikompas/diagnostics
+
+  - type: button
+    name: Indstillinger
+    icon: mdi:cog
+    show_state: false
+    tap_action:
+      action: navigate
+      navigation_path: /itme-energikompas/diagnostics

@@ -1,0 +1,3941 @@
+# =============================================================================
+# ITME EnergiKompas Template Entities
+# Version: 1.15.4
+# ITME EnergiKompas package/release: 1.24.0
+#
+# Indeholder ITME EnergiKompas state-baserede og trigger-baserede Template Entities.
+#
+# Change History:
+#   1.0.0 - Initial template entities.
+#   1.1.0 - Added EV Charging Window Calculation.
+#   1.2.0 - Added EV Calculation Engine.
+#   1.3.0 - Added EV Charging Planner.
+#   1.4.0 - Added EV Planning Summary Engine.
+#   1.5.0 - Replaced EV Charging Planner v1 with v2 price caches,
+#           continuous-window optimizer and developer diagnostics.
+#   1.6.0 - Added manual EV charging-plan recalculation trigger.
+#   1.6.1 - Removed intermediate charging-time rounding from the planner.
+#   1.7.0 - Added EV Charging Decision Engine.
+#   1.7.1 - Added stable decision status codes and standardized state attributes.
+#   1.8.0 - Added selectable EV Notification Engine events N1001-N1006.
+#   1.9.0 - Added robust N1001 plan-change detection and persistent Home Assistant notifications.
+#   1.10.0 - Routed EV notifications through script.itme_energikompas_send_notification.
+#   1.11.0 - Added stable EV plan ID and duplicate-resistant N1001 handling.
+#   1.12.0 - Fixed N1003 stop detection and removed unnecessary dependency
+#            on tomorrow prices when a complete plan fits in available data.
+#   1.13.0 - Added published-plan locking and active-plan lifecycle tracking
+#            to prevent N1001 spam and bind N1002/N1003 to the same plan.
+#   1.14.0 - Preserved active-plan display values, corrected Published Plan
+#            availability and normalized lifecycle time handling.
+#   1.15.0 - Retained completed-plan state and presentation until a distinct
+#            new plan exists; stabilized post-charge Decision and dashboard.
+#   1.15.1 - UI polish release; no charging or notification logic changed.
+#   1.15.2 - Added an entity to the EV notification delivery trigger block
+#            for Home Assistant 2026.5 template validation compatibility.
+#   1.15.3 - Separated raw Planner identity from lifecycle display values so
+#            a completed plan can be replaced by a newly calculated plan.
+#   1.15.4 - Broke the Planner/Lifecycle feedback loop by generating Plan ID
+#            directly in the trigger-based Charging Planner and removing the
+#            lifecycle entity as a planner trigger. Also removed a direct
+#            self-reference from the deadline binary-sensor icon template.
+#   1.15.4 - Version control
+# =============================================================================
+
+- sensor:
+     - name: ITME EnergiKompas Version
+       default_entity_id: sensor.itme_energikompas_version
+       unique_id: itme_energikompas_version
+       state: "1.24.0"
+       icon: mdi:tag-outline
+
+     - name: "ITME EnergiKompas Beregnet Målerstand"
+       unique_id: itme_energikompas_calculated_meter_reading
+       state: >
+         {% set start = states('input_number.itme_energikompas_startmaalerstand') | float(0) %}
+         {% set energy = states('sensor.itme_energikompas_beregnet_energiforbrug') | float(0) %}
+         {{ (start + energy) | round(3) }}
+       unit_of_measurement: "kWh"
+       device_class: energy
+       state_class: total_increasing
+       icon: mdi:meter-electric
+
+     - name: "ITME EnergiKompas Kalibreringsafvigelse"
+       unique_id: itme_energikompas_calibration_error
+       state: >
+         {% set physical = states('input_number.itme_energikompas_fysisk_maaleraflaesning') | float(0) %}
+         {% set calculated = states('sensor.itme_energikompas_beregnet_malerstand') | float(0) %}
+         {{ (physical - calculated) | round(3) }}
+       unit_of_measurement: "kWh"
+       icon: mdi:scale-balance
+
+
+     - name: "ITME EnergiKompas Aktuel Nettarif"
+       unique_id: itme_energikompas_current_grid_tariff
+       unit_of_measurement: "kr/kWh"
+       state: >
+         {% set month = now().month %}
+         {% set hour = now().hour %}
+
+         {% if hour < 6 %}
+           {{ states('input_number.itme_energikompas_nettarif_lavlast') }}
+
+         {% elif hour < 17 %}
+           {% if month >= 4 and month <= 9 %}
+             {{ states('input_number.itme_energikompas_nettarif_sommer_hojlast') }}
+           {% else %}
+             {{ states('input_number.itme_energikompas_nettarif_vinter_hojlast') }}
+           {% endif %}
+
+         {% elif hour < 21 %}
+           {% if month >= 4 and month <= 9 %}
+             {{ states('input_number.itme_energikompas_nettarif_sommer_spidslast') }}
+           {% else %}
+             {{ states('input_number.itme_energikompas_nettarif_vinter_spidslast') }}
+           {% endif %}
+
+         {% else %}
+           {% if month >= 4 and month <= 9 %}
+             {{ states('input_number.itme_energikompas_nettarif_sommer_hojlast') }}
+           {% else %}
+             {{ states('input_number.itme_energikompas_nettarif_vinter_hojlast') }}
+           {% endif %}
+         {% endif %}
+
+     - name: "ITME EnergiKompas Aktuel Nettarif Ekskl Moms"
+       unique_id: itme_energikompas_current_grid_tariff_ex_vat
+       state: >
+         {% set tariff = states('sensor.itme_energikompas_aktuel_nettarif') | float(0) %}
+         {{ (tariff / 1.25) | round(5) }}
+       availability: >
+         {{ states('sensor.itme_energikompas_aktuel_nettarif')
+            not in ['unknown', 'unavailable', 'none', ''] }}
+       unit_of_measurement: "kr/kWh"
+       state_class: measurement
+       icon: mdi:transmission-tower
+
+     - name: "ITME EnergiKompas Transportpris Ekskl Moms"
+       unique_id: itme_energikompas_transport_price_ex_vat
+       state: >
+         {% set local =
+           states('sensor.itme_energikompas_aktuel_nettarif_ekskl_moms') | float(0) %}
+         {% set energinet =
+           states('input_number.itme_energikompas_energinet_tarif') | float(0) %}
+         {{ (local + energinet) | round(5) }}
+       availability: >
+         {{ states('sensor.itme_energikompas_aktuel_nettarif_ekskl_moms')
+              not in ['unknown', 'unavailable', 'none', '']
+            and states('input_number.itme_energikompas_energinet_tarif')
+              not in ['unknown', 'unavailable', 'none', ''] }}
+       unit_of_measurement: "kr/kWh"
+       state_class: measurement
+       icon: mdi:transmission-tower-export
+
+     - name: "ITME EnergiKompas Spotpris Kvarter"
+       unique_id: itme_energikompas_spot_price_quarter
+       state: >
+         {% set source =
+           states('input_text.itme_energikompas_nordpool_current_price_source') | trim
+         %}
+         {{ states(source) | float(0) | round(5) }}
+
+       availability: >
+         {% set source =
+           states('input_text.itme_energikompas_nordpool_current_price_source') | trim
+         %}
+         {{
+           source not in ['', 'unknown', 'unavailable']
+           and states(source) not in ['unknown', 'unavailable', 'none', '']
+         }}
+       unit_of_measurement: "kr/kWh"
+       state_class: measurement
+       icon: mdi:clock-fast
+
+     - name: "ITME EnergiKompas Valgt Spotpris"
+       unique_id: itme_energikompas_selected_spot_price
+       state: >
+         {% set model = states('input_select.itme_energikompas_prisberegningsmodel') %}
+
+         {% if model == 'Time' %}
+           {{ states('sensor.itme_energikompas_spotpris_time') | float(0) | round(5) }}
+         {% else %}
+           {{ states('sensor.itme_energikompas_spotpris_kvarter') | float(0) | round(5) }}
+         {% endif %}
+       availability: >
+         {% set model = states('input_select.itme_energikompas_prisberegningsmodel') %}
+
+         {% if model == 'Time' %}
+           {{ states('sensor.itme_energikompas_spotpris_time')
+              not in ['unknown', 'unavailable', 'none', ''] }}
+         {% elif model == 'Kvarter' %}
+           {{ states('sensor.itme_energikompas_spotpris_kvarter')
+              not in ['unknown', 'unavailable', 'none', ''] }}
+         {% else %}
+           {{ false }}
+         {% endif %}
+       unit_of_measurement: "kr/kWh"
+       state_class: measurement
+       icon: mdi:swap-horizontal
+
+     - name: "ITME EnergiKompas Pris Ekskl Moms"
+       unique_id: itme_energikompas_price_ex_vat
+
+       state: >
+         {% set spot =
+           states('sensor.itme_energikompas_valgt_spotpris') | float(0) %}
+         {% set supplier =
+           states('input_number.itme_energikompas_energiselskab_tillaeg') | float(0) %}
+         {% set transport =
+           states('sensor.itme_energikompas_transportpris_ekskl_moms') | float(0) %}
+         {% set tax =
+           states('input_number.itme_energikompas_elafgift') | float(0) %}
+
+         {{ (spot + supplier + transport + tax) | round(5) }}
+
+       availability: >
+         {{
+           states('sensor.itme_energikompas_valgt_spotpris')
+             not in ['unknown','unavailable','none','']
+           and
+           states('sensor.itme_energikompas_transportpris_ekskl_moms')
+             not in ['unknown','unavailable','none','']
+           and
+           states('input_number.itme_energikompas_energiselskab_tillaeg')
+             not in ['unknown','unavailable','none','']
+           and
+           states('input_number.itme_energikompas_elafgift')
+             not in ['unknown','unavailable','none','']
+         }}
+
+       unit_of_measurement: "kr/kWh"
+       state_class: measurement
+       icon: mdi:cash-minus
+
+     - name: "ITME EnergiKompas Moms"
+       unique_id: itme_energikompas_vat
+
+       state: >
+         {% set price_ex_vat =
+           states('sensor.itme_energikompas_pris_ekskl_moms') | float(0) %}
+
+         {{ (price_ex_vat * 0.25) | round(5) }}
+
+       availability: >
+         {{ states('sensor.itme_energikompas_pris_ekskl_moms')
+            not in ['unknown', 'unavailable', 'none', ''] }}
+
+       unit_of_measurement: "kr/kWh"
+       state_class: measurement
+       icon: mdi:percent-outline
+
+     - name: "ITME EnergiKompas Aktuel Elpris"
+       unique_id: itme_energikompas_current_price
+
+       state: >
+         {% set ex_vat =
+           states('sensor.itme_energikompas_pris_ekskl_moms') | float(0) %}
+         {% set vat =
+           states('sensor.itme_energikompas_moms') | float(0) %}
+
+         {{ (ex_vat + vat) | round(5) }}
+
+       availability: >
+         {{
+           states('sensor.itme_energikompas_pris_ekskl_moms')
+             not in ['unknown','unavailable','none','']
+           and
+           states('sensor.itme_energikompas_moms')
+             not in ['unknown','unavailable','none','']
+         }}
+
+       unit_of_measurement: "kr/kWh"
+       state_class: measurement
+       icon: mdi:cash
+
+     - name: "ITME EnergiKompas Aktuel Elpris Øre"
+       unique_id: itme_energikompas_current_price_ore
+
+       state: >
+         {% set price =
+           states('sensor.itme_energikompas_aktuel_elpris') | float(0) %}
+         {{ (price * 100) | round(2) }}
+
+       availability: >
+         {{ states('sensor.itme_energikompas_aktuel_elpris')
+            not in ['unknown', 'unavailable', 'none', ''] }}
+
+       unit_of_measurement: "øre/kWh"
+       state_class: measurement
+       icon: mdi:cash-100
+
+
+     - name: "ITME EnergiKompas Prisniveau"
+       unique_id: itme_energikompas_price_level
+
+       state: >
+         {% set price =
+           states('sensor.itme_energikompas_aktuel_elpris') | float(0) %}
+
+         {% if price < 1 %}
+           Billig
+         {% elif price < 2 %}
+           Normal
+         {% else %}
+           Dyr
+         {% endif %}
+
+       availability: >
+         {{ states('sensor.itme_energikompas_aktuel_elpris')
+            not in ['unknown', 'unavailable', 'none', ''] }}
+
+       icon: >
+         {% set price =
+           states('sensor.itme_energikompas_aktuel_elpris') | float(0) %}
+
+         {% if price < 1 %}
+           mdi:cash-check
+         {% elif price < 2 %}
+           mdi:cash
+         {% else %}
+           mdi:cash-alert
+         {% endif %}
+
+     - name: "ITME EnergiKompas Advarsel"
+       unique_id: itme_energikompas_warning
+
+       state: >
+         {% set price_level =
+           states('sensor.itme_energikompas_prisniveau') %}
+
+         {% set load_level =
+           states('sensor.itme_energikompas_belastningsniveau') %}
+
+         {% set expensive =
+           price_level == 'Dyr' %}
+
+         {% set high_load =
+           load_level in ['Høj', 'Meget høj', 'Kritisk'] %}
+
+         {% if expensive and high_load %}
+           Kritisk
+         {% elif expensive %}
+           Dyr elpris
+         {% elif high_load %}
+           Høj belastning
+         {% else %}
+           Ingen advarsel
+         {% endif %}
+
+       availability: >
+         {{
+           states('sensor.itme_energikompas_prisniveau')
+             not in ['unknown', 'unavailable', 'none', '']
+           and
+           states('sensor.itme_energikompas_belastningsniveau')
+             not in ['unknown', 'unavailable', 'none', '']
+         }}
+
+       icon: >
+         {% set price_level =
+           states('sensor.itme_energikompas_prisniveau') %}
+
+         {% set load_level =
+           states('sensor.itme_energikompas_belastningsniveau') %}
+
+         {% set expensive =
+           price_level == 'Dyr' %}
+
+         {% set high_load =
+           load_level in ['Høj', 'Meget høj'] %}
+
+         {% if expensive and high_load %}
+           mdi:alert-octagon
+         {% elif expensive %}
+           mdi:currency-usd-off
+         {% elif high_load %}
+           mdi:lightning-bolt
+         {% else %}
+           mdi:check-circle
+         {% endif %}
+
+     - name: "ITME EnergiKompas Elbil Anbefaling"
+       unique_id: itme_energikompas_ev_charging_recommendation
+
+       state: >
+         {% set price_level =
+           states('sensor.itme_energikompas_prisniveau') %}
+
+         {% set load_level =
+           states('sensor.itme_energikompas_belastningsniveau') %}
+
+         {% set acceptable_load =
+           load_level in ['Standby', 'Normal'] %}
+
+         {% if price_level == 'Billig' and acceptable_load %}
+           Oplad bilen nu
+         {% elif price_level == 'Billig' %}
+           Billig strøm – men høj belastning
+         {% elif price_level == 'Normal' and acceptable_load %}
+           Opladning kan vente
+         {% elif price_level == 'Normal' %}
+           Vent med opladning
+         {% else %}
+           Vent – strømmen er dyr
+         {% endif %}
+
+       availability: >
+         {{
+           states('sensor.itme_energikompas_prisniveau')
+             not in ['unknown', 'unavailable', 'none', '']
+           and
+           states('sensor.itme_energikompas_belastningsniveau')
+             not in ['unknown', 'unavailable', 'none', '']
+         }}
+
+       icon: >
+         {% set price_level =
+           states('sensor.itme_energikompas_prisniveau') %}
+
+         {% set load_level =
+           states('sensor.itme_energikompas_belastningsniveau') %}
+
+         {% set acceptable_load =
+           load_level in ['Lav', 'Normal'] %}
+
+         {% if price_level == 'Billig' and acceptable_load %}
+           mdi:car-electric
+         {% elif price_level == 'Billig' %}
+           mdi:car-electric-outline
+         {% elif price_level == 'Dyr' %}
+           mdi:car-clock
+         {% else %}
+           mdi:ev-station
+         {% endif %}
+
+    #ITME EnergiKompas Communication Score til Health score v. 1.0
+     - name: ITME EnergiKompas Communication Score
+       unique_id: itme_energikompas_communication_score
+       icon: mdi:access-point-network
+       unit_of_measurement: "point"
+       state: >
+         {% set online = is_state('binary_sensor.itme_energikompas_online', 'on') %}
+         {% set last_measurement = states('sensor.itme_energikompas_last_measurement') %}
+         {% set wifi = states('sensor.itme_energikompas_wifi_signal') | float(-100) %}
+
+         {% set online_points = 15 if online else 0 %}
+
+         {% if last_measurement not in ['unknown', 'unavailable', 'none', ''] %}
+           {% set age_seconds =
+             (as_timestamp(now()) - as_timestamp(last_measurement, 0))
+           %}
+           {% if age_seconds <= 120 %}
+             {% set freshness_points = 15 %}
+           {% elif age_seconds <= 300 %}
+             {% set freshness_points = 10 %}
+           {% elif age_seconds <= 900 %}
+             {% set freshness_points = 5 %}
+           {% else %}
+             {% set freshness_points = 0 %}
+           {% endif %}
+         {% else %}
+           {% set freshness_points = 0 %}
+         {% endif %}
+
+         {% if wifi >= -67 %}
+           {% set wifi_points = 5 %}
+         {% elif wifi >= -75 %}
+           {% set wifi_points = 4 %}
+         {% elif wifi >= -80 %}
+           {% set wifi_points = 2 %}
+         {% else %}
+           {% set wifi_points = 0 %}
+         {% endif %}
+
+         {{ online_points + freshness_points + wifi_points }}
+
+      #ITME EnergiKompas Data Quality Score til Health score v. 1.0
+     - name: ITME EnergiKompas Data Quality Score
+       unique_id: itme_energikompas_data_quality_score
+       icon: mdi:database-check
+       unit_of_measurement: "point"
+       state: >
+         {% set power = states('sensor.itme_energikompas_aktuelt_effektforbrug') %}
+         {% set meter = states('sensor.itme_energikompas_beregnet_malerstand') %}
+         {% set last = states('sensor.itme_energikompas_last_measurement') %}
+
+         {% set score = namespace(value=0) %}
+
+         {# Målerstand #}
+         {% if meter not in ['unknown','unavailable','none',''] %}
+           {% set score.value = score.value + 15 %}
+         {% endif %}
+
+         {# Aktuelt effektforbrug #}
+         {% if power not in ['unknown','unavailable','none',''] %}
+           {% set score.value = score.value + 10 %}
+         {% endif %}
+
+         {# Sidste datapakke #}
+         {% if last not in ['unknown','unavailable','none',''] %}
+           {% set score.value = score.value + 10 %}
+         {% endif %}
+
+         {{ score.value }}
+     #ITME EnergiKompas Total  Score til Health score v. 1.0
+     - name: ITME EnergiKompas Health Score
+       unique_id: itme_energikompas_health_score
+       icon: mdi:heart-pulse
+       unit_of_measurement: "%"
+       state_class: measurement
+
+       availability: >
+         {{
+           states('sensor.itme_energikompas_communication_score')
+             not in ['unknown', 'unavailable', 'none', '']
+           and
+           states('sensor.itme_energikompas_data_quality_score')
+             not in ['unknown', 'unavailable', 'none', '']
+         }}
+
+       state: >
+         {% set communication =
+           states('sensor.itme_energikompas_communication_score') | float(0)
+         %}
+         {% set data_quality =
+           states('sensor.itme_energikompas_data_quality_score') | float(0)
+         %}
+
+         {% set earned_points = communication + data_quality %}
+         {% set maximum_points = 70 %}
+
+         {{ ((earned_points / maximum_points) * 100) | round(0) }}
+
+       attributes:
+         status: >
+           {% set communication =
+             states('sensor.itme_energikompas_communication_score') | float(0)
+           %}
+           {% set data_quality =
+             states('sensor.itme_energikompas_data_quality_score') | float(0)
+           %}
+           {% set score =
+             ((communication + data_quality) / 70 * 100)
+           %}
+
+           {% if score >= 95 %}
+             Fremragende
+           {% elif score >= 85 %}
+             God
+           {% elif score >= 70 %}
+             Acceptabel
+           {% elif score >= 50 %}
+             Advarsel
+           {% else %}
+             Kritisk
+           {% endif %}
+
+         communication_score: >
+           {{ states('sensor.itme_energikompas_communication_score') | int(0) }}
+
+         communication_maximum: 35
+
+         data_quality_score: >
+           {{ states('sensor.itme_energikompas_data_quality_score') | int(0) }}
+
+         data_quality_maximum: 35
+
+         earned_points: >
+           {{
+             states('sensor.itme_energikompas_communication_score') | int(0)
+             +
+             states('sensor.itme_energikompas_data_quality_score') | int(0)
+           }}
+
+         maximum_points: 70
+
+         health_score_version: "1.0"
+
+      #########################################################################
+      # Load Classification
+      #########################################################################
+
+     - name: ITME EnergiKompas Belastningsniveau
+       unique_id: itme_energikompas_load_level
+
+       icon: >
+         {% set p = states('sensor.itme_energikompas_aktuelt_effektforbrug')|float(0) %}
+
+         {% if p < 500 %}
+           mdi:power-sleep
+         {% elif p < 2000 %}
+           mdi:home-lightning-bolt
+         {% elif p < 5000 %}
+           mdi:flash
+         {% elif p < 8000 %}
+           mdi:lightning-bolt
+         {% else %}
+           mdi:alert
+         {% endif %}
+
+       state: >
+         {% set p = states('sensor.itme_energikompas_aktuelt_effektforbrug')|float(0) %}
+
+         {% if p < 500 %}
+           Standby
+
+         {% elif p < 2000 %}
+           Normal
+
+         {% elif p < 5000 %}
+           Høj
+
+         {% elif p < 8000 %}
+           Meget høj
+
+         {% else %}
+           Kritisk
+         {% endif %}
+
+#############################################################################
+  # ITME EnergiKompas EV Data Abstraction
+  #
+  # These entities expose a stable ITME EnergiKompas interface regardless of which
+  # vehicle or charger integration supplies the original data.
+  #############################################################################
+
+      #########################################################################
+      # EV Charging Power
+      #########################################################################
+
+     - name: ITME EnergiKompas EV Ladeeffekt
+       unique_id: itme_energikompas_ev_ladeeffekt
+       icon: mdi:ev-station
+       device_class: power
+       state_class: measurement
+       unit_of_measurement: W
+
+       availability: >
+         {% set source =
+             states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim %}
+         {{
+           source != ''
+           and states(source) not in ['unknown', 'unavailable', 'none', '']
+         }}
+
+       state: >
+         {% set source =
+             states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim %}
+         {{ states(source) | float(0) }}
+
+      #########################################################################
+      # EV Battery State of Charge
+      #########################################################################
+
+     - name: ITME EnergiKompas EV Batteriniveau
+       unique_id: itme_energikompas_ev_batteriniveau
+       icon: mdi:battery
+       device_class: battery
+       state_class: measurement
+       unit_of_measurement: "%"
+
+       availability: >
+         {% set source =
+             states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim %}
+         {{
+           source != ''
+           and states(source) not in ['unknown', 'unavailable', 'none', '']
+         }}
+
+       state: >
+         {% set source =
+             states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim %}
+         {{ states(source) | float(0) | round(1) }}
+
+
+
+
+    # ===========================================================================
+    # ITME EnergiKompas – Connection Status
+    # Version: 1.0.0
+    #
+    # Officiel forbindelsesstatus for ITME EnergiKompas.
+    #
+    # Datakilde:
+    #   sensor.itme_energikompas_last_measurement
+    #
+    # ON:
+    #   Timestamp-sensoren har en gyldig tilstand.
+    #
+    # OFF:
+    #   Timestamp-sensoren er unknown, unavailable eller tom.
+    #
+    # Timeout:
+    #   Håndteres udelukkende af expire_after på MQTT-sensoren.
+    # ===========================================================================
+  binary_sensor:
+    - name: "ITME EnergiKompas Online"
+      unique_id: itme_energikompas_online
+      device_class: connectivity
+
+      state: >
+        {{
+          states('sensor.itme_energikompas_last_measurement')
+          not in ['unknown', 'unavailable', 'none', '']
+        }}
+
+
+
+
+      #########################################################################
+      # EV Connection State
+      # ITME EnergiKompas EV Data Abstraction
+      #
+      # These entities expose a stable ITME EnergiKompas interface regardless of which
+      # vehicle or charger integration supplies the original data.
+      #########################################################################
+
+    - name: ITME EnergiKompas EV Tilsluttet
+      unique_id: itme_energikompas_ev_tilsluttet
+      icon: >
+        {% if is_state(this.entity_id, 'on') %}
+          mdi:power-plug
+        {% else %}
+          mdi:power-plug-off
+        {% endif %}
+
+      device_class: plug
+
+      availability: >
+        {% set source =
+            states('input_text.itme_energikompas_ev_tilsluttet_kilde') | trim %}
+        {{
+          source != ''
+          and states(source) not in ['unknown', 'unavailable', 'none', '']
+        }}
+
+      state: >
+        {% set source =
+            states('input_text.itme_energikompas_ev_tilsluttet_kilde') | trim %}
+        {{
+          is_state(source, 'on')
+          or states(source) | lower
+            in ['connected', 'plugged_in', 'plugged in', 'tilsluttet', 'true']
+        }}
+
+
+
+# =============================================================================
+# ITME EnergiKompas Trigger-based Template Sensors
+# Version: 1.0.0
+#
+# Indeholder trigger-baserede Template Sensors.
+#
+# Disse sensorer opdateres ikke automatisk ved state-ændringer, men styres
+# af definerede triggers og kan udføre actions, før sensorerne beregnes.
+#
+# Anvendes i ITME EnergiKompas til periodiske beregninger, f.eks. Nord Pool-data.
+# =============================================================================
+
+- triggers:
+   - trigger: homeassistant
+     event: start
+
+   - trigger: time_pattern
+     minutes: "/15"
+
+   - trigger: state
+     entity_id: input_select.itme_energikompas_nordpool_area
+
+  actions:
+   - action: nordpool.get_prices_for_date
+     data:
+       config_entry: "{{ states('input_text.itme_energikompas_nordpool_config_entry') }}"
+       date: "{{ now().date() }}"
+       areas:
+         - "{{ states('input_select.itme_energikompas_nordpool_area') }}"
+       currency: DKK
+     response_variable: nordpool_today
+
+  sensor:
+   - name: "ITME EnergiKompas Spotpris Time"
+     unique_id: itme_energikompas_spot_price_hour
+     unit_of_measurement: "kr/kWh"
+     state_class: measurement
+     icon: mdi:clock-outline
+
+     availability: >
+       {% set result = namespace(prices=[]) %}
+
+       {% set area = states('input_select.itme_energikompas_nordpool_area') %}
+
+       {% if nordpool_today is defined and area in nordpool_today %}
+         {% for period in nordpool_today[area] %}
+
+           {% set start_local = as_local(as_datetime(period.start)) %}
+
+           {% if start_local.date() == now().date()
+                 and start_local.hour == now().hour %}
+             {% set result.prices =
+               result.prices + [period.price | float] %}
+           {% endif %}
+         {% endfor %}
+       {% endif %}
+
+       {{ result.prices | count > 0 }}
+
+     state: >
+       {% set result = namespace(prices=[]) %}
+       {% set area = states('input_select.itme_energikompas_nordpool_area') %}
+
+       {% if nordpool_today is defined and area in nordpool_today %}
+         {% for period in nordpool_today[area] %}
+           {% set start_local = as_local(as_datetime(period.start)) %}
+
+           {% if start_local.date() == now().date()
+              and start_local.hour == now().hour %}
+             {% set result.prices =
+               result.prices + [period.price | float] %}
+           {% endif %}
+         {% endfor %}
+       {% endif %}
+
+       {% if result.prices | count > 0 %}
+         {{ ((result.prices | sum / result.prices | count) / 1000)
+           | round(5) }}
+       {% else %}
+         {{ none }}
+       {% endif %}
+
+# =============================================================================
+# ITME EnergiKompas – EV Charging Window Calculation
+# Version: 1.0.1
+#
+# Formål:
+#   Finder det aktive eller næste aktiverede ladevindue ud fra ugeplanen.
+#
+# Regler:
+#   - Ugedagen tilhører tidspunktet "Fra".
+#   - "Til" og "Ladet senest" flyttes til næste kalenderdag, når tidspunktet
+#     er lig med eller tidligere end "Fra".
+#   - En plan er kun gyldig, når:
+#
+#       start < ladefrist <= slut
+#
+#   - Et ladevindue er kun planlægningsaktivt frem til ladefristen.
+#     Tiden mellem ladefristen og "Til" er stadig fysisk tilgængelig, men må
+#     ikke bruges til at starte en ny opladning, der skulle være afsluttet før
+#     den allerede passerede ladefrist.
+#   - Et ugyldigt eller udløbet ladevindue aktiverer aldrig opladning.
+#
+# Output:
+#   sensor.itme_energikompas_ev_ladevindue_start
+#   sensor.itme_energikompas_ev_ladevindue_slut
+#   sensor.itme_energikompas_ev_ladefrist
+#   sensor.itme_energikompas_ev_tilgaengelig_tid
+#   binary_sensor.itme_energikompas_ev_ladevindue_aktiv
+#   binary_sensor.itme_energikompas_ev_ladeplan_gyldig
+# =============================================================================
+
+- triggers:
+    - trigger: homeassistant
+      event: start
+
+    - trigger: time_pattern
+      minutes: "/1"
+
+    - trigger: state
+      entity_id:
+        - input_boolean.itme_energikompas_plan_mandag_aktiv
+        - input_datetime.itme_energikompas_plan_mandag_fra
+        - input_datetime.itme_energikompas_plan_mandag_til
+        - input_datetime.itme_energikompas_plan_mandag_ladet_senest
+
+        - input_boolean.itme_energikompas_plan_tirsdag_aktiv
+        - input_datetime.itme_energikompas_plan_tirsdag_fra
+        - input_datetime.itme_energikompas_plan_tirsdag_til
+        - input_datetime.itme_energikompas_plan_tirsdag_ladet_senest
+
+        - input_boolean.itme_energikompas_plan_onsdag_aktiv
+        - input_datetime.itme_energikompas_plan_onsdag_fra
+        - input_datetime.itme_energikompas_plan_onsdag_til
+        - input_datetime.itme_energikompas_plan_onsdag_ladet_senest
+
+        - input_boolean.itme_energikompas_plan_torsdag_aktiv
+        - input_datetime.itme_energikompas_plan_torsdag_fra
+        - input_datetime.itme_energikompas_plan_torsdag_til
+        - input_datetime.itme_energikompas_plan_torsdag_ladet_senest
+
+        - input_boolean.itme_energikompas_plan_fredag_aktiv
+        - input_datetime.itme_energikompas_plan_fredag_fra
+        - input_datetime.itme_energikompas_plan_fredag_til
+        - input_datetime.itme_energikompas_plan_fredag_ladet_senest
+
+        - input_boolean.itme_energikompas_plan_loerdag_aktiv
+        - input_datetime.itme_energikompas_plan_loerdag_fra
+        - input_datetime.itme_energikompas_plan_loerdag_til
+        - input_datetime.itme_energikompas_plan_loerdag_ladet_senest
+
+        - input_boolean.itme_energikompas_plan_soendag_aktiv
+        - input_datetime.itme_energikompas_plan_soendag_fra
+        - input_datetime.itme_energikompas_plan_soendag_til
+        - input_datetime.itme_energikompas_plan_soendag_ladet_senest
+
+  actions:
+    - variables:
+        itme_energikompas_ev_window: >
+          {% set weekdays = [
+            'mandag',
+            'tirsdag',
+            'onsdag',
+            'torsdag',
+            'fredag',
+            'loerdag',
+            'soendag'
+          ] %}
+
+          {% set result = namespace(
+            selected = none,
+            active_found = false
+          ) %}
+
+          {#
+            Offset -1 kontrollerer et eventuelt aktivt vindue, der begyndte
+            i går og fortsætter efter midnat. Offset 0-6 finder derefter
+            dagens eller det næste aktiverede vindue.
+          #}
+          {% for offset in range(-1, 7) %}
+            {% set weekday_index = (now().weekday() + offset) % 7 %}
+            {% set weekday = weekdays[weekday_index] %}
+
+            {% set enabled_entity =
+              'input_boolean.itme_energikompas_plan_' ~ weekday ~ '_aktiv'
+            %}
+            {% set from_entity =
+              'input_datetime.itme_energikompas_plan_' ~ weekday ~ '_fra'
+            %}
+            {% set until_entity =
+              'input_datetime.itme_energikompas_plan_' ~ weekday ~ '_til'
+            %}
+            {% set deadline_entity =
+              'input_datetime.itme_energikompas_plan_' ~ weekday ~ '_ladet_senest'
+            %}
+
+            {% if is_state(enabled_entity, 'on') %}
+              {% set from_value = states(from_entity) %}
+              {% set until_value = states(until_entity) %}
+              {% set deadline_value = states(deadline_entity) %}
+
+              {% set values_valid =
+                from_value not in ['unknown', 'unavailable', 'none', '']
+                and until_value not in ['unknown', 'unavailable', 'none', '']
+                and deadline_value not in
+                  ['unknown', 'unavailable', 'none', '']
+              %}
+
+              {% if values_valid %}
+                {% set start =
+                  today_at(from_value) + timedelta(days=offset)
+                %}
+
+                {% set end =
+                  today_at(until_value) + timedelta(days=offset)
+                %}
+                {% if end <= start %}
+                  {% set end = end + timedelta(days=1) %}
+                {% endif %}
+
+                {% set deadline =
+                  today_at(deadline_value) + timedelta(days=offset)
+                %}
+                {% if deadline <= start %}
+                  {% set deadline = deadline + timedelta(days=1) %}
+                {% endif %}
+
+                {% set plan_valid =
+                  start < deadline and deadline <= end
+                %}
+                {#
+                  A window is eligible for planning only while its deadline
+                  is still in the future. After the deadline, select the next
+                  enabled weekday window even if the old "Til" time has not
+                  yet been reached.
+                #}
+                {% set active_now =
+                  start <= now()
+                  and now() < deadline
+                %}
+                {% set future_window = start > now() %}
+
+                {% set candidate = {
+                  'weekday': weekday,
+                  'start': start.isoformat(),
+                  'end': end.isoformat(),
+                  'deadline': deadline.isoformat(),
+                  'available_hours':
+                    ((as_timestamp(deadline) - as_timestamp(start)) / 3600)
+                    | round(2),
+                  'valid': plan_valid,
+                  'active_now': active_now,
+                  'deadline_passed': now() >= deadline
+                } %}
+
+                {% if active_now and not result.active_found %}
+                  {% set result.selected = candidate %}
+                  {% set result.active_found = true %}
+                {% elif
+                  not result.active_found
+                  and result.selected is none
+                  and future_window
+                %}
+                  {% set result.selected = candidate %}
+                {% endif %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+
+          {% if result.selected is not none %}
+            {{ result.selected | to_json }}
+          {% else %}
+            {{
+              {
+                'weekday': none,
+                'start': none,
+                'end': none,
+                'deadline': none,
+                'available_hours': 0,
+                'valid': false,
+                'active_now': false,
+                'deadline_passed': false
+              } | to_json
+            }}
+          {% endif %}
+
+  sensor:
+    - name: ITME EnergiKompas EV Ladevindue Start
+      default_entity_id: sensor.itme_energikompas_ev_ladevindue_start
+      unique_id: itme_energikompas_ev_charging_window_start
+      device_class: timestamp
+      icon: mdi:clock-start
+
+      state: >
+        {% set window = itme_energikompas_ev_window | from_json %}
+        {{ window.start if window.start is not none else none }}
+
+      attributes:
+        ugedag: >
+          {% set window = itme_energikompas_ev_window | from_json %}
+          {{ window.weekday if window.weekday is not none else 'Ingen' }}
+
+    - name: ITME EnergiKompas EV Ladevindue Slut
+      default_entity_id: sensor.itme_energikompas_ev_ladevindue_slut
+      unique_id: itme_energikompas_ev_charging_window_end
+      device_class: timestamp
+      icon: mdi:clock-end
+
+      state: >
+        {% set window = itme_energikompas_ev_window | from_json %}
+        {{ window.end if window.end is not none else none }}
+
+    - name: ITME EnergiKompas EV Ladefrist
+      default_entity_id: sensor.itme_energikompas_ev_ladefrist
+      unique_id: itme_energikompas_ev_charging_deadline
+      device_class: timestamp
+      icon: mdi:battery-clock-outline
+
+      state: >
+        {% set window = itme_energikompas_ev_window | from_json %}
+        {{ window.deadline if window.deadline is not none else none }}
+
+    - name: ITME EnergiKompas EV Tilgængelig Tid
+      default_entity_id: sensor.itme_energikompas_ev_tilgaengelig_tid
+      unique_id: itme_energikompas_ev_available_time
+      unit_of_measurement: h
+      state_class: measurement
+      icon: mdi:timer-outline
+
+      state: >
+        {% set window = itme_energikompas_ev_window | from_json %}
+        {{ window.available_hours | float(0) | round(2) }}
+
+  binary_sensor:
+    - name: ITME EnergiKompas EV Ladevindue Aktiv
+      default_entity_id: binary_sensor.itme_energikompas_ev_ladevindue_aktiv
+      unique_id: itme_energikompas_ev_charging_window_active
+      icon: >
+        {% set window = itme_energikompas_ev_window | from_json %}
+        {% if window.active_now and window.valid %}
+          mdi:calendar-clock
+        {% else %}
+          mdi:calendar-remove
+        {% endif %}
+
+      state: >
+        {% set window = itme_energikompas_ev_window | from_json %}
+        {{ window.active_now and window.valid }}
+
+    - name: ITME EnergiKompas EV Ladeplan Gyldig
+      default_entity_id: binary_sensor.itme_energikompas_ev_ladeplan_gyldig
+      unique_id: itme_energikompas_ev_charging_plan_valid
+      icon: >
+        {% set window = itme_energikompas_ev_window | from_json %}
+        {% if window.valid %}
+          mdi:calendar-check
+        {% else %}
+          mdi:calendar-alert
+        {% endif %}
+
+      state: >
+        {% set window = itme_energikompas_ev_window | from_json %}
+        {{ window.valid }}
+
+      attributes:
+        gyldig: >
+          {% set window = itme_energikompas_ev_window | from_json %}
+          {{ window.valid }}
+
+        fejlbeskrivelse: >
+          {% set window = itme_energikompas_ev_window | from_json %}
+          {% if window.start is none %}
+            Ingen aktiv ladeplan fundet
+          {% elif not window.valid %}
+            Ladet senest skal ligge efter Fra og senest ved Til
+          {% else %}
+            Ingen fejl
+          {% endif %}
+
+# =============================================================================
+# ITME EnergiKompas – EV Calculation Engine
+# Version: 1.0.0
+#
+# Formål:
+#   Beregner energibehov og estimeret ladetid ud fra brugerens EV-profil.
+#
+# Definition:
+#   "Oplad med 30 %" betyder, at der skal tilføres energi svarende til
+#   30 % af den konfigurerede batterikapacitet. Beregningen kræver derfor
+#   ikke adgang til bilens aktuelle State of Charge (SOC).
+#
+# Input:
+#   input_number.itme_energikompas_ev_batterikapacitet
+#   input_number.itme_energikompas_ev_oplad_med
+#   input_number.itme_energikompas_ev_ladeeffektivitet
+#   input_number.itme_energikompas_ev_ladeeffekt
+#   sensor.itme_energikompas_ev_tilgaengelig_tid
+#   binary_sensor.itme_energikompas_ev_ladeplan_gyldig
+#
+# Beregninger:
+#   Batterienergi = batterikapacitet × opladningsprocent / 100
+#   Netenergi     = batterienergi / (ladeeffektivitet / 100)
+#   Ladetid       = netenergi / maksimal AC-ladeeffekt
+#
+# Output:
+#   sensor.itme_energikompas_ev_noedvendig_batterienergi
+#   sensor.itme_energikompas_ev_noedvendig_netenergi
+#   sensor.itme_energikompas_ev_estimeret_ladetid
+#   binary_sensor.itme_energikompas_ev_kan_naa_deadline
+#
+# Regler:
+#   - Ugyldige eller utilgængelige input giver unavailable sensorer.
+#   - Ladeeffektivitet og ladeeffekt skal være større end 0.
+#   - Deadline kan nås, når ladeplanen er gyldig og den estimerede ladetid
+#     er mindre end eller lig med tiden fra ladevinduets start til ladefristen.
+# =============================================================================
+
+# 2 sensorer:
+# device_class: energy
+# state_class: measurement
+- sensor:
+    - name: ITME EnergiKompas EV Nødvendig Batterienergi
+      default_entity_id: sensor.itme_energikompas_ev_noedvendig_batterienergi
+      unique_id: itme_energikompas_ev_required_battery_energy
+      unit_of_measurement: kWh
+      device_class: energy
+      state_class: total
+      icon: mdi:car-battery
+
+      availability: >
+        {{
+          states('input_number.itme_energikompas_ev_batterikapacitet')
+            not in ['unknown', 'unavailable', 'none', '']
+          and states('input_number.itme_energikompas_ev_oplad_med')
+            not in ['unknown', 'unavailable', 'none', '']
+          and states('input_number.itme_energikompas_ev_batterikapacitet') | float(0) > 0
+          and states('input_number.itme_energikompas_ev_oplad_med') | float(-1) >= 0
+        }}
+
+      state: >
+        {% set capacity =
+          states('input_number.itme_energikompas_ev_batterikapacitet') | float(0)
+        %}
+        {% set charge_percent =
+          states('input_number.itme_energikompas_ev_oplad_med') | float(0)
+        %}
+        {{ (capacity * charge_percent / 100) | round(2) }}
+
+      attributes:
+        batterikapacitet_kwh: >
+          {{
+            states('input_number.itme_energikompas_ev_batterikapacitet')
+              | float(0)
+              | round(2)
+          }}
+
+        oplad_med_procent: >
+          {{
+            states('input_number.itme_energikompas_ev_oplad_med')
+              | float(0)
+              | round(0)
+          }}
+
+    - name: ITME EnergiKompas EV Nødvendig Netenergi
+      default_entity_id: sensor.itme_energikompas_ev_noedvendig_netenergi
+      unique_id: itme_energikompas_ev_required_grid_energy
+      unit_of_measurement: kWh
+      device_class: energy
+      state_class: total
+      icon: mdi:transmission-tower-import
+
+      availability: >
+        {{
+          states('sensor.itme_energikompas_ev_noedvendig_batterienergi')
+            not in ['unknown', 'unavailable', 'none', '']
+          and states('input_number.itme_energikompas_ev_ladeeffektivitet')
+            not in ['unknown', 'unavailable', 'none', '']
+          and states('input_number.itme_energikompas_ev_ladeeffektivitet') | float(0) > 0
+        }}
+
+      state: >
+        {% set battery_energy =
+          states('sensor.itme_energikompas_ev_noedvendig_batterienergi') | float(0)
+        %}
+        {% set efficiency =
+          states('input_number.itme_energikompas_ev_ladeeffektivitet') | float(0) / 100
+        %}
+        {{ (battery_energy / efficiency) | round(2) }}
+
+      attributes:
+        ladeeffektivitet_procent: >
+          {{
+            states('input_number.itme_energikompas_ev_ladeeffektivitet')
+              | float(0)
+              | round(0)
+          }}
+
+        estimeret_ladetab_kwh: >
+          {% set battery_energy =
+            states('sensor.itme_energikompas_ev_noedvendig_batterienergi') | float(0)
+          %}
+          {% set grid_energy =
+            states('sensor.itme_energikompas_ev_noedvendig_netenergi') | float(0)
+          %}
+          {{ (grid_energy - battery_energy) | round(2) }}
+
+    - name: ITME EnergiKompas EV Estimeret Ladetid
+      default_entity_id: sensor.itme_energikompas_ev_estimeret_ladetid
+      unique_id: itme_energikompas_ev_estimated_charging_time
+      unit_of_measurement: h
+      state_class: measurement
+      icon: mdi:timer-outline
+
+      availability: >
+        {{
+          states('sensor.itme_energikompas_ev_noedvendig_netenergi')
+            not in ['unknown', 'unavailable', 'none', '']
+          and states('input_number.itme_energikompas_ev_ladeeffekt')
+            not in ['unknown', 'unavailable', 'none', '']
+          and states('input_number.itme_energikompas_ev_ladeeffekt') | float(0) > 0
+        }}
+
+      state: >
+        {% set grid_energy =
+          states('sensor.itme_energikompas_ev_noedvendig_netenergi') | float(0)
+        %}
+        {% set charging_power =
+          states('input_number.itme_energikompas_ev_ladeeffekt') | float(0)
+        %}
+        {{ (grid_energy / charging_power) | round(2) }}
+
+      attributes:
+        maksimal_ac_ladeeffekt_kw: >
+          {{
+            states('input_number.itme_energikompas_ev_ladeeffekt')
+              | float(0)
+              | round(2)
+          }}
+
+        estimeret_ladetid_minutter: >
+          {% set hours =
+            states('sensor.itme_energikompas_ev_estimeret_ladetid') | float(0)
+          %}
+          {{ (hours * 60) | round(0) }}
+
+- binary_sensor:
+    - name: ITME EnergiKompas EV Kan nå Deadline
+      default_entity_id: binary_sensor.itme_energikompas_ev_kan_naa_deadline
+      unique_id: itme_energikompas_ev_can_meet_deadline
+      icon: >
+        {% if this.state == 'on' %}
+          mdi:clock-check-outline
+        {% else %}
+          mdi:clock-alert-outline
+        {% endif %}
+
+      availability: >
+        {{
+          states('sensor.itme_energikompas_ev_estimeret_ladetid')
+            not in ['unknown', 'unavailable', 'none', '']
+          and states('sensor.itme_energikompas_ev_tilgaengelig_tid')
+            not in ['unknown', 'unavailable', 'none', '']
+          and states('binary_sensor.itme_energikompas_ev_ladeplan_gyldig')
+            not in ['unknown', 'unavailable']
+        }}
+
+      state: >
+        {% set charging_time =
+          states('sensor.itme_energikompas_ev_estimeret_ladetid') | float(0)
+        %}
+        {% set available_time =
+          states('sensor.itme_energikompas_ev_tilgaengelig_tid') | float(0)
+        %}
+        {{
+          is_state('binary_sensor.itme_energikompas_ev_ladeplan_gyldig', 'on')
+          and charging_time <= available_time
+        }}
+
+      attributes:
+        estimeret_ladetid_timer: >
+          {{
+            states('sensor.itme_energikompas_ev_estimeret_ladetid')
+              | float(0)
+              | round(2)
+          }}
+
+        tilgaengelig_tid_timer: >
+          {{
+            states('sensor.itme_energikompas_ev_tilgaengelig_tid')
+              | float(0)
+              | round(2)
+          }}
+
+        tidsmargin_timer: >
+          {% set charging_time =
+            states('sensor.itme_energikompas_ev_estimeret_ladetid') | float(0)
+          %}
+          {% set available_time =
+            states('sensor.itme_energikompas_ev_tilgaengelig_tid') | float(0)
+          %}
+          {{ (available_time - charging_time) | round(2) }}
+
+        statusbeskrivelse: >
+          {% if not is_state('binary_sensor.itme_energikompas_ev_ladeplan_gyldig', 'on') %}
+            Ladeplanen er ugyldig
+          {% elif
+            states('sensor.itme_energikompas_ev_estimeret_ladetid')
+              in ['unknown', 'unavailable', 'none', '']
+          %}
+            Ladetiden kan ikke beregnes
+          {% elif is_state('binary_sensor.itme_energikompas_ev_kan_naa_deadline', 'on') %}
+            Opladningsmålet kan nås inden ladefristen
+          {% else %}
+            Opladningsmålet kan ikke nås inden ladefristen
+          {% endif %}
+
+# =============================================================================
+# ITME EnergiKompas – Nord Pool Price Cache: Today
+# Version: 1.0.0
+#
+# Purpose:
+#Retrieves and normalizes today's complete Nord Pool price series
+#for the configured price area.
+#   A manual recalculation button can trigger an immediate refresh.
+#
+# Notes:
+#   - Nord Pool returns prices in DKK/MWh.
+#   - The cache converts spot prices to DKK/kWh.
+#   - Actual interval start and end timestamps are preserved.
+# =============================================================================
+
+- triggers:
+    - trigger: homeassistant
+      event: start
+
+    - trigger: time_pattern
+      minutes: "/15"
+
+    - trigger: state
+      entity_id: input_button.itme_energikompas_ev_genberegn_ladeplan
+
+  actions:
+    - action: nordpool.get_prices_for_date
+      data:
+        config_entry: "{{ states('input_text.itme_energikompas_nordpool_config_entry') }}"
+        date: "{{ now().date() }}"
+        areas:
+          - "{{ states('input_select.itme_energikompas_nordpool_area') }}"
+        currency: DKK
+      response_variable: itme_energikompas_nordpool_today_cache
+
+  sensor:
+    - name: ITME EnergiKompas Nord Pool Prisdata I Dag
+      default_entity_id: sensor.itme_energikompas_nordpool_prisdata_i_dag
+      unique_id: itme_energikompas_nordpool_price_data_today
+      icon: mdi:calendar-today
+
+      state: >
+        {% set area = states('input_select.itme_energikompas_nordpool_area') %}
+
+        {% if
+          itme_energikompas_nordpool_today_cache is defined
+          and area in itme_energikompas_nordpool_today_cache
+        %}
+          {{ itme_energikompas_nordpool_today_cache[area] | count }}
+        {% else %}
+          0
+        {% endif %}
+
+      attributes:
+        dato: "{{ now().date() }}"
+
+        perioder: >
+          {% set result = namespace(periods=[]) %}
+          {% set area = states('input_select.itme_energikompas_nordpool_area') %}
+
+          {% if
+            itme_energikompas_nordpool_today_cache is defined
+            and area in itme_energikompas_nordpool_today_cache
+          %}
+             {% for period in itme_energikompas_nordpool_today_cache[area] %}
+              {% set period_start =
+                as_local(as_datetime(period.start))
+              %}
+              {% set period_end =
+                as_local(as_datetime(period.end))
+              %}
+
+              {% if period_start is not none and period_end is not none %}
+                {% set result.periods = result.periods + [{
+                  'start': period_start.isoformat(),
+                  'end': period_end.isoformat(),
+                  'spot_dkk_kwh':
+                    ((period.price | float(0)) / 1000) | round(6)
+                }] %}
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+
+          {{ result.periods }}
+
+
+# =============================================================================
+# ITME EnergiKompas – Nord Pool Price Cache: Tomorrow
+# Version: 1.0.0
+#
+# Purpose:
+#  Retrieves and normalizes today's complete Nord Pool price series
+#  for the configured price area.
+#   A manual recalculation refreshes this cache only when prices are ready.
+#
+# Safety:
+#   The action is executed only when the official Nord Pool availability
+#   binary sensor is ON.
+#
+# Dependency:
+
+# =============================================================================
+
+- triggers:
+    - trigger: homeassistant
+      event: start
+
+    - trigger: time_pattern
+      minutes: "/15"
+
+    - trigger: state
+      entity_id: input_button.itme_energikompas_ev_genberegn_ladeplan
+
+    - trigger: state
+      entity_id: input_select.itme_energikompas_nordpool_area
+
+    - trigger: state
+      entity_id: input_text.itme_energikompas_nordpool_tomorrow_available_source
+
+  actions:
+    - choose:
+        - conditions:
+            - condition: template
+              value_template: >
+                {% set source =
+                  states(
+                    'input_text.itme_energikompas_nordpool_tomorrow_available_source'
+                  ) | trim
+                %}
+                {{ source != '' and is_state(source, 'on') }}
+
+          sequence:
+            - action: nordpool.get_prices_for_date
+              data:
+                config_entry: >
+                  {{ states(
+                    'input_text.itme_energikompas_nordpool_config_entry'
+                  ) }}
+                date: "{{ (now() + timedelta(days=1)).date() }}"
+                areas:
+                  - >
+                    {{ states(
+                      'input_select.itme_energikompas_nordpool_area'
+                    ) }}
+                currency: DKK
+              response_variable: itme_energikompas_nordpool_tomorrow_cache
+
+  sensor:
+    - name: ITME EnergiKompas Nord Pool Prisdata I Morgen
+      default_entity_id: sensor.itme_energikompas_nordpool_prisdata_i_morgen
+      unique_id: itme_energikompas_nordpool_price_data_tomorrow
+      icon: mdi:calendar-arrow-right
+
+      state: >
+        {% set area = states('input_select.itme_energikompas_nordpool_area') %}
+
+        {% if
+          itme_energikompas_nordpool_tomorrow_cache is defined
+          and area in itme_energikompas_nordpool_tomorrow_cache
+        %}
+          {{ itme_energikompas_nordpool_tomorrow_cache[area] | count }}
+        {% else %}
+           0
+        {% endif %}
+
+      attributes:
+        dato: "{{ (now() + timedelta(days=1)).date() }}"
+
+        perioder: >
+          {% set result = namespace(periods=[]) %}
+          {% set area = states('input_select.itme_energikompas_nordpool_area') %}
+
+          {% if
+            itme_energikompas_nordpool_tomorrow_cache is defined
+            and area in itme_energikompas_nordpool_tomorrow_cache
+          %}
+          {% for period in itme_energikompas_nordpool_tomorrow_cache[area] %}
+              {% set period_start =
+                as_local(as_datetime(period.start))
+              %}
+              {% set period_end =
+                as_local(as_datetime(period.end))
+              %}
+
+              {% if period_start is not none and period_end is not none %}
+                {% set result.periods = result.periods + [{
+                  'start': period_start.isoformat(),
+                  'end': period_end.isoformat(),
+                  'spot_dkk_kwh':
+                    ((period.price | float(0)) / 1000) | round(6)
+                }] %}
+              {% endif %}
+            {% endfor %}
+          {% endif %}
+
+          {{ result.periods }}
+
+
+# =============================================================================
+# ITME EnergiKompas – EV Charging Planner v2
+# Version: 2.0.1
+#
+# Purpose:
+#   Finds the globally cheapest continuous charging period inside the active
+#   or next EV charging window and before the configured charging deadline.
+#   The calculation can be rerun manually through:
+#
+#       input_button.itme_energikompas_ev_genberegn_ladeplan
+#
+# Design decision:
+#   ITME EnergiKompas uses one continuous charging session:
+#
+#       Start once -> charge continuously -> stop once
+#
+# Planner Core v2:
+#   1. Reads normalized today/tomorrow price caches.
+#   2. Filters periods to the valid charging window.
+#   3. Calculates the exact charging duration directly from required grid
+#      energy and configured charging power.
+#   4. Calculates total consumer price for every price interval.
+#   5. Generates every mathematically relevant continuous start candidate:
+#        - effective charging-window start
+#        - every Nord Pool price boundary
+#        - latest possible start
+#   6. Prices the full required charging duration for every candidate.
+#   7. Selects the global minimum.
+#
+# Why boundary candidates are sufficient:
+#   Prices are constant inside each Nord Pool interval. For a continuous
+#   charging duration, the total cost changes linearly between price
+#   boundaries. A minimum therefore occurs at a boundary, at the charging
+#   window start, or at the latest possible start.
+#
+# Lifecycle separation:
+#   The planner does not trigger from Plan Lifecycle. This keeps the raw plan
+#   calculation one-way and prevents a Planner -> Lifecycle -> Planner loop.
+#   Window changes and the normal periodic triggers recalculate the next plan.
+#
+# Tomorrow-price handling:
+#   ITME EnergiKompas first calculates with all currently available price periods.
+#   Tomorrow data is required only if no complete plan fits in available
+#   data and the deadline extends beyond the available price horizon.
+#
+# Price model:
+#   (spot price + supplier surcharge + grid tariff excluding VAT
+#    + Energinet tariff + electricity tax) * 1.25
+#
+# Outputs:
+#   sensor.itme_energikompas_ev_plan_id
+#   sensor.itme_energikompas_ev_planlagt_ladestart
+#   sensor.itme_energikompas_ev_planlagt_ladeslut
+#   sensor.itme_energikompas_ev_estimeret_ladepris
+#   sensor.itme_energikompas_ev_gennemsnitlig_ladepris
+#   binary_sensor.itme_energikompas_ev_ladeplan_klar
+#
+# Developer diagnostics:
+#   Exposed as attributes on sensor.itme_energikompas_ev_planlagt_ladestart.
+# =============================================================================
+
+- triggers:
+    - trigger: homeassistant
+      event: start
+
+    - trigger: time_pattern
+      minutes: "/15"
+
+    - trigger: state
+      entity_id:
+        - input_button.itme_energikompas_ev_genberegn_ladeplan
+        - sensor.itme_energikompas_nordpool_prisdata_i_dag
+        - sensor.itme_energikompas_nordpool_prisdata_i_morgen
+        - input_select.itme_energikompas_nordpool_area
+        - input_text.itme_energikompas_nordpool_tomorrow_available_source
+
+        - sensor.itme_energikompas_ev_ladevindue_start
+        - sensor.itme_energikompas_ev_ladefrist
+        - sensor.itme_energikompas_ev_estimeret_ladetid
+        - sensor.itme_energikompas_ev_noedvendig_netenergi
+        - input_number.itme_energikompas_ev_ladeeffekt
+        - input_number.itme_energikompas_energiselskab_tillaeg
+        - input_number.itme_energikompas_energinet_tarif
+        - input_number.itme_energikompas_elafgift
+        - input_number.itme_energikompas_nettarif_lavlast
+        - input_number.itme_energikompas_nettarif_sommer_hojlast
+        - input_number.itme_energikompas_nettarif_sommer_spidslast
+        - input_number.itme_energikompas_nettarif_vinter_hojlast
+        - input_number.itme_energikompas_nettarif_vinter_spidslast
+        - binary_sensor.itme_energikompas_ev_ladeplan_gyldig
+        - binary_sensor.itme_energikompas_ev_kan_naa_deadline
+
+  actions:
+    - variables:
+        itme_energikompas_ev_charging_plan: >
+          {% set result = namespace(
+            valid = false,
+            reason = 'Planen kunne ikke beregnes',
+            start = none,
+            end = none,
+            cost = none,
+            average_price = none,
+            cost_now = none,
+            selected_intervals = [],
+            all_periods = [],
+            window_periods = [],
+            candidate_starts = [],
+            evaluated_windows = 0,
+            complete_windows = 0
+          ) %}
+
+          {% set tomorrow_available_source =
+            states('input_text.itme_energikompas_nordpool_tomorrow_available_source')
+            | trim
+          %}
+
+          {% set today_periods =
+            state_attr(
+              'sensor.itme_energikompas_nordpool_prisdata_i_dag',
+              'perioder'
+            ) | default([], true)
+          %}
+          {% set tomorrow_periods =
+            state_attr(
+              'sensor.itme_energikompas_nordpool_prisdata_i_morgen',
+              'perioder'
+            ) | default([], true)
+          %}
+
+          {% set inputs_available =
+            states('sensor.itme_energikompas_ev_ladevindue_start')
+              not in ['unknown', 'unavailable', 'none', '']
+            and states('sensor.itme_energikompas_ev_ladefrist')
+              not in ['unknown', 'unavailable', 'none', '']
+            and states('sensor.itme_energikompas_ev_noedvendig_netenergi')
+              not in ['unknown', 'unavailable', 'none', '']
+            and states('input_number.itme_energikompas_ev_ladeeffekt')
+              not in ['unknown', 'unavailable', 'none', '']
+          %}
+
+          {% if not inputs_available %}
+            {% set result.reason = 'Nødvendige EV-data er ikke tilgængelige' %}
+
+          {% elif not is_state(
+            'binary_sensor.itme_energikompas_ev_ladeplan_gyldig', 'on'
+          ) %}
+            {% set result.reason = 'Ladeplanen er ugyldig' %}
+
+          {% elif not is_state(
+            'binary_sensor.itme_energikompas_ev_kan_naa_deadline', 'on'
+          ) %}
+            {% set result.reason =
+              'Opladningsmålet kan ikke nås inden ladefristen'
+            %}
+
+          {% else %}
+            {% set configured_start =
+              as_local(
+                as_datetime(
+                  states('sensor.itme_energikompas_ev_ladevindue_start')
+                )
+              )
+            %}
+            {% set deadline =
+              as_local(
+                as_datetime(states('sensor.itme_energikompas_ev_ladefrist'))
+              )
+            %}
+            {% set charging_power =
+              states('input_number.itme_energikompas_ev_ladeeffekt') | float(0)
+            %}
+            {% set required_energy =
+              states('sensor.itme_energikompas_ev_noedvendig_netenergi') | float(0)
+            %}
+
+            {#
+              Plannerens interne ladetid beregnes uden mellem afrunding.
+              Display-sensoren sensor.itme_energikompas_ev_estimeret_ladetid må gerne
+              vise en afrundet værdi, men planlægningen bruger:
+
+                  required_energy / charging_power
+
+              direkte for at undgå energitab ved afrunding.
+            #}
+            {% set required_seconds =
+              (
+                required_energy / charging_power * 3600
+                if charging_power > 0
+                else 0
+              )
+            %}
+
+            {% set effective_start =
+              configured_start
+              if configured_start >= now()
+              else now()
+            %}
+            {% set latest_start =
+              deadline - timedelta(seconds=required_seconds)
+            %}
+
+            {% set tomorrow_cache_ready =
+              tomorrow_periods is iterable
+              and tomorrow_periods is not string
+              and tomorrow_periods | count > 0
+            %}
+
+            {% if
+              configured_start is none
+              or deadline is none
+              or required_seconds <= 0
+              or charging_power <= 0
+              or required_energy <= 0
+            %}
+              {% set result.reason =
+                'EV-beregningerne indeholder ugyldige værdier'
+              %}
+
+            {% elif effective_start > latest_start %}
+              {% set result.reason =
+                'Der er ikke længere tid nok til det nødvendige ladeforløb'
+              %}
+
+            {% else %}
+              {#
+                Use every price period that is actually available.
+
+                Important:
+                Tomorrow prices are not required merely because a deadline
+                crosses into tomorrow. If a complete charging session fits
+                inside today's available price data, ITME EnergiKompas may calculate
+                and use that plan immediately.
+              #}
+              {% set raw_periods =
+                today_periods
+                + (
+                  tomorrow_periods
+                  if tomorrow_cache_ready
+                  else []
+                )
+              %}
+
+              {# --------------------------------------------------------- #}
+              {# Normalize price periods and calculate total consumer price. #}
+              {# --------------------------------------------------------- #}
+
+              {% for period in raw_periods %}
+                {% set period_start =
+                  as_local(as_datetime(period.start))
+                %}
+                {% set period_end =
+                  as_local(as_datetime(period.end))
+                %}
+                {% set spot_price =
+                  period.spot_dkk_kwh | float(0)
+                %}
+
+                {% if
+                  period_start is not none
+                  and period_end is not none
+                  and period_end > effective_start
+                  and period_start < deadline
+                %}
+                  {% set month = period_start.month %}
+                  {% set hour = period_start.hour %}
+
+                  {% if hour < 6 %}
+                    {% set grid_tariff =
+                      states('input_number.itme_energikompas_nettarif_lavlast')
+                        | float(0)
+                    %}
+                  {% elif hour < 17 %}
+                    {% if 4 <= month <= 9 %}
+                      {% set grid_tariff =
+                        states(
+                          'input_number.itme_energikompas_nettarif_sommer_hojlast'
+                        ) | float(0)
+                      %}
+                    {% else %}
+                      {% set grid_tariff =
+                        states(
+                          'input_number.itme_energikompas_nettarif_vinter_hojlast'
+                        ) | float(0)
+                      %}
+                    {% endif %}
+                  {% elif hour < 21 %}
+                    {% if 4 <= month <= 9 %}
+                      {% set grid_tariff =
+                        states(
+                          'input_number.itme_energikompas_nettarif_sommer_spidslast'
+                        ) | float(0)
+                      %}
+                    {% else %}
+                      {% set grid_tariff =
+                        states(
+                          'input_number.itme_energikompas_nettarif_vinter_spidslast'
+                        ) | float(0)
+                      %}
+                    {% endif %}
+                  {% else %}
+                    {% if 4 <= month <= 9 %}
+                      {% set grid_tariff =
+                        states(
+                          'input_number.itme_energikompas_nettarif_sommer_hojlast'
+                        ) | float(0)
+                      %}
+                    {% else %}
+                      {% set grid_tariff =
+                        states(
+                          'input_number.itme_energikompas_nettarif_vinter_hojlast'
+                        ) | float(0)
+                      %}
+                    {% endif %}
+                  {% endif %}
+
+                  {% set supplier =
+                    states(
+                      'input_number.itme_energikompas_energiselskab_tillaeg'
+                    ) | float(0)
+                  %}
+                  {% set energinet =
+                    states('input_number.itme_energikompas_energinet_tarif')
+                      | float(0)
+                  %}
+                  {% set tax =
+                    states('input_number.itme_energikompas_elafgift') | float(0)
+                  %}
+                  {% set total_price =
+                    (
+                      spot_price
+                      + supplier
+                      + (grid_tariff / 1.25)
+                      + energinet
+                      + tax
+                    ) * 1.25
+                  %}
+
+                  {% set result.all_periods =
+                    result.all_periods + [{
+                      'start': period_start.isoformat(),
+                      'end': period_end.isoformat(),
+                      'price': total_price
+                    }]
+                  %}
+                {% endif %}
+              {% endfor %}
+
+              {% set result.window_periods = result.all_periods %}
+
+              {# --------------------------------------------------------- #}
+              {# Generate every mathematically relevant continuous start.   #}
+              {# --------------------------------------------------------- #}
+
+              {% set result.candidate_starts = [
+                as_timestamp(effective_start),
+                as_timestamp(latest_start)
+              ] %}
+
+              {% for period in result.window_periods %}
+                {% set boundary = as_local(as_datetime(period.start)) %}
+
+                {% if
+                  boundary >= effective_start
+                  and boundary <= latest_start
+                  and as_timestamp(boundary)
+                    not in result.candidate_starts
+                %}
+                  {% set result.candidate_starts =
+                    result.candidate_starts
+                    + [as_timestamp(boundary)]
+                  %}
+                {% endif %}
+              {% endfor %}
+
+              {# --------------------------------------------------------- #}
+              {# Evaluate the full required duration for every candidate.    #}
+              {# --------------------------------------------------------- #}
+
+              {% for candidate_timestamp in
+                result.candidate_starts | sort
+              %}
+                {% set candidate_start =
+                  as_local(as_datetime(candidate_timestamp))
+                %}
+                {% set candidate_end =
+                  candidate_start
+                  + timedelta(seconds=required_seconds)
+                %}
+
+                {% set evaluation = namespace(
+                  covered_seconds = 0,
+                  cost = 0,
+                  intervals = []
+                ) %}
+
+                {% set result.evaluated_windows =
+                  result.evaluated_windows + 1
+                %}
+
+                {% for period in result.window_periods %}
+                  {% set period_start =
+                    as_local(as_datetime(period.start))
+                  %}
+                  {% set period_end =
+                    as_local(as_datetime(period.end))
+                  %}
+
+                  {% set overlap_start =
+                    candidate_start
+                    if candidate_start > period_start
+                    else period_start
+                  %}
+                  {% set overlap_end =
+                    candidate_end
+                    if candidate_end < period_end
+                    else period_end
+                  %}
+
+                  {% if overlap_end > overlap_start %}
+                    {% set overlap_seconds =
+                      as_timestamp(overlap_end)
+                      - as_timestamp(overlap_start)
+                    %}
+                    {% set overlap_hours = overlap_seconds / 3600 %}
+                    {% set interval_energy =
+                      charging_power * overlap_hours
+                    %}
+                    {% set interval_cost =
+                      interval_energy * (period.price | float(0))
+                    %}
+
+                    {% set evaluation.covered_seconds =
+                      evaluation.covered_seconds + overlap_seconds
+                    %}
+                    {% set evaluation.cost =
+                      evaluation.cost + interval_cost
+                    %}
+                    {% set evaluation.intervals =
+                      evaluation.intervals + [{
+                        'start': overlap_start.isoformat(),
+                        'end': overlap_end.isoformat(),
+                        'price': (period.price | float(0)) | round(6),
+                        'energy_kwh': interval_energy | round(4),
+                        'cost_dkk': interval_cost | round(4)
+                      }]
+                    %}
+                  {% endif %}
+                {% endfor %}
+
+                {% if
+                  evaluation.covered_seconds + 1 >= required_seconds
+                %}
+                  {% set result.complete_windows =
+                    result.complete_windows + 1
+                  %}
+
+                  {% if
+                    (
+                      as_timestamp(candidate_start)
+                      - as_timestamp(effective_start)
+                    ) | abs < 1
+                  %}
+                    {% set result.cost_now = evaluation.cost %}
+                  {% endif %}
+
+                  {% if
+                    result.cost is none
+                    or evaluation.cost < result.cost
+                  %}
+                    {% set result.start =
+                      candidate_start.isoformat()
+                    %}
+                    {% set result.end =
+                      candidate_end.isoformat()
+                    %}
+                    {% set result.cost = evaluation.cost %}
+                    {% set result.average_price =
+                      evaluation.cost / required_energy
+                    %}
+                    {% set result.selected_intervals =
+                      evaluation.intervals
+                    %}
+                  {% endif %}
+                {% endif %}
+              {% endfor %}
+
+              {% if result.start is not none %}
+                {% set result.valid = true %}
+                {% set result.reason = 'Ladeplanen er beregnet' %}
+              {% else %}
+                {#
+                  Tomorrow prices are required only when:
+                  - no complete plan can be made from currently available data,
+                  - the charging deadline extends beyond the last available
+                    price interval, and
+                  - tomorrow's cache is not ready.
+                #}
+                {% set coverage = namespace(latest_end=none) %}
+
+                {% for period in raw_periods %}
+                  {% set period_end =
+                    as_local(as_datetime(period.end))
+                  %}
+
+                  {% if
+                    period_end is not none
+                    and (
+                      coverage.latest_end is none
+                      or period_end > coverage.latest_end
+                    )
+                  %}
+                    {% set coverage.latest_end = period_end %}
+                  {% endif %}
+                {% endfor %}
+
+                {% if
+                  not tomorrow_cache_ready
+                  and coverage.latest_end is not none
+                  and deadline > coverage.latest_end
+                %}
+                  {% if is_state(tomorrow_available_source, 'on') %}
+
+                    {% set result.reason =
+                      'Morgendagens priser er markeret klar, men prisdata mangler'
+                    %}
+                  {% else %}
+                    {% set result.reason =
+                      'Mangler morgendagens priser'
+                    %}
+                  {% endif %}
+                {% else %}
+                  {% set result.reason =
+                    'Prisdata dækker ikke hele det nødvendige ladeforløb'
+                  %}
+                {% endif %}
+              {% endif %}
+            {% endif %}
+          {% endif %}
+
+          {{
+            {
+              'valid': result.valid,
+              'reason': result.reason,
+              'start': result.start,
+              'end': result.end,
+              'cost_dkk':
+                result.cost | round(2)
+                if result.cost is not none
+                else none,
+              'average_price_dkk_kwh':
+                result.average_price | round(5)
+                if result.average_price is not none
+                else none,
+              'cost_now_dkk':
+                result.cost_now | round(2)
+                if result.cost_now is not none
+                else none,
+              'intervals': result.selected_intervals,
+              'diagnostics': {
+                'today_period_count': today_periods | count,
+                'tomorrow_period_count': tomorrow_periods | count,
+                'window_period_count': result.window_periods | count,
+                'candidate_count': result.candidate_starts | count,
+                'evaluated_windows': result.evaluated_windows,
+                'complete_windows': result.complete_windows,
+                'required_seconds_exact':
+                  required_seconds | round(3),
+                'required_minutes_exact':
+                  (required_seconds / 60) | round(3),
+                'tomorrow_prices_available':
+                  is_state(tomorrow_available_source, 'on'),
+                'tomorrow_cache_ready':
+                  tomorrow_periods | count > 0
+              }
+            } | to_json
+          }}
+
+  sensor:
+    - name: ITME EnergiKompas EV Plan ID
+      default_entity_id: sensor.itme_energikompas_ev_plan_id
+      unique_id: itme_energikompas_ev_plan_id
+      icon: mdi:fingerprint
+
+      availability: >
+        {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+        {{
+          plan.valid
+          and plan.start is not none
+          and plan.end is not none
+          and plan.cost_dkk is not none
+        }}
+
+      state: >
+        {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+        {% set price = plan.cost_dkk | float(0) | round(2) %}
+        {{
+          plan.start ~ '|' ~ plan.end ~ '|'
+          ~ ('%.2f' | format(price))
+        }}
+
+      attributes:
+        planlagt_start: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {{ plan.start if plan.start is not none else none }}
+
+        planlagt_slut: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {{ plan.end if plan.end is not none else none }}
+
+        estimeret_pris_dkk: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {{
+            plan.cost_dkk | float(0) | round(2)
+            if plan.cost_dkk is not none
+            else none
+          }}
+
+        forklaring: >
+          Stabil rå planner-identitet baseret direkte på Charging Plannerens
+          start, slut og estimerede pris afrundet til to decimaler
+
+    - name: ITME EnergiKompas EV Planlagt Ladestart
+      default_entity_id: sensor.itme_energikompas_ev_planlagt_ladestart
+      unique_id: itme_energikompas_ev_planned_charging_start
+      device_class: timestamp
+      icon: mdi:clock-start
+
+      state: >
+        {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+        {% set lifecycle = states('sensor.itme_energikompas_ev_plan_lifecycle') %}
+        {% set active_start =
+          state_attr(
+            'sensor.itme_energikompas_ev_plan_lifecycle',
+            'active_plan_start'
+          )
+        %}
+
+        {% set completed_start =
+          state_attr(
+            'sensor.itme_energikompas_ev_plan_lifecycle',
+            'completed_plan_start'
+          )
+        %}
+
+        {% if
+          lifecycle == 'ACTIVE'
+          and active_start not in [none, '', 'unknown', 'unavailable']
+        %}
+          {{ active_start }}
+        {% elif
+          lifecycle == 'COMPLETED'
+          and completed_start
+            not in [none, '', 'unknown', 'unavailable']
+        %}
+          {{ completed_start }}
+        {% else %}
+          {{ plan.start if plan.start is not none else none }}
+        {% endif %}
+
+      attributes:
+        status: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {% if is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE') %}
+            Aktiv ladeplan fastholdes til planlagt sluttid
+          {% elif is_state(
+            'sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED'
+          ) %}
+            Planlagt opladning afsluttet
+          {% else %}
+            {{ plan.reason }}
+          {% endif %}
+
+        anvendte_prisintervaller: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {{ plan.intervals }}
+
+        ladeomkostning_nu_dkk: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {{
+            plan.cost_now_dkk
+            if plan.cost_now_dkk is not none
+            else none
+          }}
+
+        developer_diagnostics: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {{ plan.diagnostics }}
+
+        raw_plan_valid: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {{ plan.valid }}
+
+        raw_plan_start: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {{ plan.start if plan.start is not none else none }}
+
+        raw_plan_end: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {{ plan.end if plan.end is not none else none }}
+
+        raw_plan_cost_dkk: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {{ plan.cost_dkk if plan.cost_dkk is not none else none }}
+
+    - name: ITME EnergiKompas EV Planlagt Ladeslut
+      default_entity_id: sensor.itme_energikompas_ev_planlagt_ladeslut
+      unique_id: itme_energikompas_ev_planned_charging_end
+      device_class: timestamp
+      icon: mdi:clock-end
+
+      state: >
+        {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+        {% set lifecycle = states('sensor.itme_energikompas_ev_plan_lifecycle') %}
+        {% set active_end =
+          state_attr(
+            'sensor.itme_energikompas_ev_plan_lifecycle',
+            'active_plan_end'
+          )
+        %}
+
+        {% set completed_end =
+          state_attr(
+            'sensor.itme_energikompas_ev_plan_lifecycle',
+            'completed_plan_end'
+          )
+        %}
+
+        {% if
+          lifecycle == 'ACTIVE'
+          and active_end not in [none, '', 'unknown', 'unavailable']
+        %}
+          {{ active_end }}
+        {% elif
+          lifecycle == 'COMPLETED'
+          and completed_end
+            not in [none, '', 'unknown', 'unavailable']
+        %}
+          {{ completed_end }}
+        {% else %}
+          {{ plan.end if plan.end is not none else none }}
+        {% endif %}
+
+    - name: ITME EnergiKompas EV Estimeret Ladepris
+      default_entity_id: sensor.itme_energikompas_ev_estimeret_ladepris
+      unique_id: itme_energikompas_ev_estimated_charging_cost
+      unit_of_measurement: DKK
+      device_class: monetary
+      #device_class: energy
+      state_class: total
+
+      icon: mdi:cash-clock
+
+      availability: >
+        {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+        {% set active_cost =
+          state_attr(
+            'sensor.itme_energikompas_ev_plan_lifecycle',
+            'active_plan_cost_dkk'
+          )
+        %}
+        {% set completed_cost =
+          state_attr(
+            'sensor.itme_energikompas_ev_plan_lifecycle',
+            'completed_plan_cost_dkk'
+          )
+        %}
+        {{
+          (plan.valid and plan.cost_dkk is not none)
+          or (
+            is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE')
+            and active_cost not in [none, '', 'unknown', 'unavailable']
+          )
+          or (
+            is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED')
+            and completed_cost
+              not in [none, '', 'unknown', 'unavailable']
+          )
+        }}
+
+      state: >
+        {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+        {% set active_cost =
+          state_attr(
+            'sensor.itme_energikompas_ev_plan_lifecycle',
+            'active_plan_cost_dkk'
+          )
+        %}
+        {% set completed_cost =
+          state_attr(
+            'sensor.itme_energikompas_ev_plan_lifecycle',
+            'completed_plan_cost_dkk'
+          )
+        %}
+
+        {% if
+          is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE')
+          and active_cost not in [none, '', 'unknown', 'unavailable']
+        %}
+          {{ active_cost }}
+        {% elif
+          is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED')
+          and completed_cost
+            not in [none, '', 'unknown', 'unavailable']
+        %}
+          {{ completed_cost }}
+        {% else %}
+          {{ plan.cost_dkk if plan.cost_dkk is not none else none }}
+        {% endif %}
+
+    - name: ITME EnergiKompas EV Gennemsnitlig Ladepris
+      default_entity_id: sensor.itme_energikompas_ev_gennemsnitlig_ladepris
+      unique_id: itme_energikompas_ev_average_charging_price
+      unit_of_measurement: DKK/kWh
+      state_class: measurement
+      icon: mdi:cash-multiple
+
+      availability: >
+        {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+        {{
+          plan.valid
+          and plan.average_price_dkk_kwh is not none
+        }}
+
+      state: >
+        {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+        {{
+          plan.average_price_dkk_kwh
+          if plan.average_price_dkk_kwh is not none
+          else none
+        }}
+
+  binary_sensor:
+    - name: ITME EnergiKompas EV Ladeplan Klar
+      default_entity_id: binary_sensor.itme_energikompas_ev_ladeplan_klar
+      unique_id: itme_energikompas_ev_charging_plan_ready
+      icon: >
+        {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+        {% if is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE') %}
+          mdi:ev-station
+        {% elif is_state(
+          'sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED'
+        ) %}
+          mdi:check-circle-outline
+        {% elif plan.valid %}
+          mdi:calendar-check
+        {% else %}
+          mdi:calendar-alert
+        {% endif %}
+
+      state: >
+        {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+        {{
+          plan.valid
+          or is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE')
+        }}
+
+      attributes:
+        statusbeskrivelse: >
+          {% set plan = itme_energikompas_ev_charging_plan | from_json %}
+          {% if is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE') %}
+            Aktiv ladeplan fastholdes til planlagt sluttid
+          {% elif is_state(
+            'sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED'
+          ) %}
+            Planlagt opladning afsluttet
+          {% else %}
+            {{ plan.reason }}
+          {% endif %}
+
+# =============================================================================
+# ITME EnergiKompas – EV Planning Summary Engine
+# Version: 1.0.0
+#
+# Formål:
+#   Omsætter Charging Plannerens tekniske output til korte,
+#   brugerorienterede sensorer til dashboard og notifikationer.
+#
+# Ansvar:
+#   - Vise en læsevenlig planstatus.
+#   - Vise estimeret ladevarighed som tekst.
+#   - Vise estimeret omkostning ved at starte opladningen nu.
+#
+# Ikke inkluderet:
+#   - Beregning af estimeret besparelse.
+#   - Start eller stop af opladeren.
+#
+# Input:
+#   binary_sensor.itme_energikompas_ev_ladeplan_klar
+#   binary_sensor.itme_energikompas_ev_ladeplan_gyldig
+#   binary_sensor.itme_energikompas_ev_kan_naa_deadline
+#   sensor.itme_energikompas_ev_planlagt_ladestart
+#   sensor.itme_energikompas_ev_planlagt_ladeslut
+#   sensor.itme_energikompas_ev_estimeret_ladetid
+#
+# Output:
+#   sensor.itme_energikompas_ev_planstatus
+#   sensor.itme_energikompas_ev_ladevarighed
+#   sensor.itme_energikompas_ev_ladeomkostning_nu
+# =============================================================================
+
+- sensor:
+    - name: ITME EnergiKompas EV Planstatus
+      default_entity_id: sensor.itme_energikompas_ev_planstatus
+      unique_id: itme_energikompas_ev_plan_status
+      icon: >
+        {% set start =
+          as_datetime(states('sensor.itme_energikompas_ev_planlagt_ladestart'))
+        %}
+        {% set end =
+          as_datetime(states('sensor.itme_energikompas_ev_planlagt_ladeslut'))
+        %}
+
+        {% if is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE') %}
+          mdi:ev-station
+        {% elif is_state(
+          'sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED'
+        ) %}
+          mdi:check-circle-outline
+        {% elif not is_state(
+          'binary_sensor.itme_energikompas_ev_ladeplan_gyldig', 'on'
+        ) %}
+          mdi:calendar-alert
+        {% elif not is_state(
+          'binary_sensor.itme_energikompas_ev_kan_naa_deadline', 'on'
+        ) %}
+          mdi:clock-alert-outline
+        {% elif not is_state(
+          'binary_sensor.itme_energikompas_ev_ladeplan_klar', 'on'
+        ) %}
+          mdi:calendar-search
+        {% elif start is not none and end is not none and now() >= end %}
+          mdi:check-circle-outline
+        {% elif start is not none and end is not none and now() >= start %}
+          mdi:ev-station
+        {% else %}
+          mdi:clock-outline
+        {% endif %}
+
+      state: >
+        {% set start =
+          as_datetime(states('sensor.itme_energikompas_ev_planlagt_ladestart'))
+        %}
+        {% set end =
+          as_datetime(states('sensor.itme_energikompas_ev_planlagt_ladeslut'))
+        %}
+        {% set planner_status =
+          state_attr(
+            'binary_sensor.itme_energikompas_ev_ladeplan_klar',
+            'statusbeskrivelse'
+          )
+        %}
+
+        {% if is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE') %}
+          Opladning anbefalet
+
+        {% elif is_state(
+          'sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED'
+        ) %}
+          Planlagt opladning afsluttet
+
+        {% elif not is_state(
+          'binary_sensor.itme_energikompas_ev_ladeplan_gyldig', 'on'
+        ) %}
+          Ladeplanen er ugyldig
+
+        {% elif not is_state(
+          'binary_sensor.itme_energikompas_ev_kan_naa_deadline', 'on'
+        ) %}
+          Deadline kan ikke nås
+
+        {% elif not is_state(
+          'binary_sensor.itme_energikompas_ev_ladeplan_klar', 'on'
+        ) %}
+          {% if planner_status is string
+            and 'morgendagens priser' in planner_status | lower
+          %}
+            Mangler morgendagens priser
+          {% elif planner_status is string
+            and 'prisdata' in planner_status | lower
+          %}
+            Mangler prisdata
+          {% else %}
+            {{ planner_status | default('Ladeplanen beregnes', true) }}
+          {% endif %}
+
+        {% elif start is none or end is none %}
+          Ladeplanen beregnes
+
+        {% elif now() >= end %}
+          Ladeperioden er afsluttet
+
+        {% elif now() >= start %}
+          Ladeperioden er aktiv
+
+        {% elif
+          as_timestamp(start) - as_timestamp(now()) <= 60
+        %}
+          Opladning kan starte nu
+
+        {% else %}
+          Venter på planlagt start
+        {% endif %}
+
+      attributes:
+        planlagt_start: >
+          {{ states('sensor.itme_energikompas_ev_planlagt_ladestart') }}
+
+        planlagt_slut: >
+          {{ states('sensor.itme_energikompas_ev_planlagt_ladeslut') }}
+
+        teknisk_status: >
+          {{
+            state_attr(
+              'binary_sensor.itme_energikompas_ev_ladeplan_klar',
+              'statusbeskrivelse'
+            )
+          }}
+
+    - name: ITME EnergiKompas EV Ladevarighed
+      default_entity_id: sensor.itme_energikompas_ev_ladevarighed
+      unique_id: itme_energikompas_ev_charging_duration_display
+      icon: mdi:timer-outline
+
+      availability: >
+        {{
+          states('sensor.itme_energikompas_ev_estimeret_ladetid')
+            not in ['unknown', 'unavailable', 'none', '']
+        }}
+
+      state: >
+        {% set hours =
+          states('sensor.itme_energikompas_ev_estimeret_ladetid') | float(0)
+        %}
+        {% set total_minutes = (hours * 60) | round(0) | int %}
+        {% set whole_hours = total_minutes // 60 %}
+        {% set minutes = total_minutes % 60 %}
+
+        {% if whole_hours > 0 and minutes > 0 %}
+          {{ whole_hours }} t {{ minutes }} min
+        {% elif whole_hours > 0 %}
+          {{ whole_hours }} t
+        {% else %}
+          {{ minutes }} min
+        {% endif %}
+
+      attributes:
+        timer_decimal: >
+          {{
+            states('sensor.itme_energikompas_ev_estimeret_ladetid')
+              | float(0)
+              | round(2)
+          }}
+
+        minutter: >
+          {{
+            (
+              states('sensor.itme_energikompas_ev_estimeret_ladetid')
+                | float(0)
+              * 60
+            ) | round(0)
+          }}
+
+    - name: ITME EnergiKompas EV Ladeomkostning Nu
+      default_entity_id: sensor.itme_energikompas_ev_ladeomkostning_nu
+      unique_id: itme_energikompas_ev_charging_cost_now
+      unit_of_measurement: DKK
+      device_class: monetary
+      state_class: total
+      icon: mdi:cash-fast
+
+      availability: >
+        {{
+          state_attr(
+            'sensor.itme_energikompas_ev_planlagt_ladestart',
+            'ladeomkostning_nu_dkk'
+          ) is not none
+        }}
+
+      state: >
+        {{
+          state_attr(
+            'sensor.itme_energikompas_ev_planlagt_ladestart',
+            'ladeomkostning_nu_dkk'
+          ) | float(0) | round(2)
+        }}
+
+      attributes:
+        forklaring: >
+          Estimeret omkostning ved et sammenhængende ladeforløb,
+          der starter nu og varer den beregnede ladetid
+
+# =============================================================================
+# ITME EnergiKompas – EV Charging Decision Engine
+# Version: 1.0.0
+#
+# Purpose:
+#   Converts the calculated EV charging plan into a current operational
+#   recommendation.
+#
+# Primary question:
+#
+#       Should EV charging be active right now?
+#
+# Scope in ITME EnergiKompas Release 1.2:
+#   - Provides a recommendation only.
+#   - Does not control a physical charger.
+#   - Does not determine whether the charger is actually charging.
+#
+# Responsibilities:
+#   - Validate that the charging plan is ready and usable.
+#   - Compare the current time with planned charging start and end.
+#   - Expose a readable decision state.
+#   - Expose the next planned state-change timestamp.
+#
+# Non-responsibilities:
+#   - Electricity-price calculation.
+#   - Energy calculation.
+#   - Charging-window calculation.
+#   - Physical charger control.
+#
+# Inputs:
+#   binary_sensor.itme_energikompas_ev_ladeplan_klar
+#   binary_sensor.itme_energikompas_ev_ladeplan_gyldig
+#   binary_sensor.itme_energikompas_ev_kan_naa_deadline
+#   sensor.itme_energikompas_ev_planlagt_ladestart
+#   sensor.itme_energikompas_ev_planlagt_ladeslut
+#   sensor.itme_energikompas_ev_ladefrist
+#   input_button.itme_energikompas_ev_genberegn_ladeplan
+#
+# Outputs:
+#   binary_sensor.itme_energikompas_ev_ladning_anbefalet
+#   sensor.itme_energikompas_ev_beslutning
+#   sensor.itme_energikompas_ev_naeste_statusskift
+#
+# State priority:
+#   1. INVALID_PLAN
+#   2. DEADLINE_IMPOSSIBLE
+#   3. WAITING_FOR_PLAN
+#   4. WAITING_FOR_START
+#   5. CHARGING_RECOMMENDED
+#   6. PLAN_COMPLETED
+#
+# Update behaviour:
+#   - Home Assistant start
+#   - Every minute
+#   - Relevant planner input changes
+#   - Manual charging-plan recalculation
+# =============================================================================
+
+- triggers:
+    - trigger: homeassistant
+      event: start
+
+    - trigger: time_pattern
+      minutes: "/1"
+
+    - trigger: state
+      entity_id:
+        - input_button.itme_energikompas_ev_genberegn_ladeplan
+        - binary_sensor.itme_energikompas_ev_ladeplan_klar
+        - binary_sensor.itme_energikompas_ev_ladeplan_gyldig
+        - binary_sensor.itme_energikompas_ev_kan_naa_deadline
+        - sensor.itme_energikompas_ev_planlagt_ladestart
+        - sensor.itme_energikompas_ev_planlagt_ladeslut
+        - sensor.itme_energikompas_ev_ladefrist
+
+  actions:
+    - variables:
+        itme_energikompas_ev_decision: >
+          {% set result = namespace(
+            code = 'WAITING_FOR_PLAN',
+            status_code = 1003,
+            text = 'Venter på gyldig ladeplan',
+            charging_recommended = false,
+            next_change = none,
+            reason = 'Ladeplanen er endnu ikke klar'
+          ) %}
+
+          {% set planned_start =
+            as_local(
+              as_datetime(
+                states('sensor.itme_energikompas_ev_planlagt_ladestart')
+              )
+            )
+          %}
+          {% set planned_end =
+            as_local(
+              as_datetime(
+                states('sensor.itme_energikompas_ev_planlagt_ladeslut')
+              )
+            )
+          %}
+          {% set deadline =
+            as_local(
+              as_datetime(states('sensor.itme_energikompas_ev_ladefrist'))
+            )
+          %}
+
+          {% if is_state(
+            'sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED'
+          ) %}
+            {% set result.code = 'PLAN_COMPLETED' %}
+            {% set result.status_code = 1006 %}
+            {% set result.text = 'Planlagt opladning afsluttet' %}
+            {% set result.reason =
+              'Den senest aktive ladeplan er afsluttet'
+            %}
+
+          {% elif is_state(
+            'sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE'
+          ) %}
+            {% set result.code = 'CHARGING_RECOMMENDED' %}
+            {% set result.status_code = 1005 %}
+            {% set result.text = 'Opladning anbefalet' %}
+            {% set result.charging_recommended = true %}
+            {% set result.next_change =
+              state_attr(
+                'sensor.itme_energikompas_ev_plan_lifecycle',
+                'active_plan_end'
+              )
+            %}
+            {% set result.reason =
+              'Den aktive ladeplans gemte sluttidspunkt er ikke nået'
+            %}
+
+          {% elif not is_state(
+            'binary_sensor.itme_energikompas_ev_ladeplan_gyldig', 'on'
+          ) %}
+            {% set result.code = 'INVALID_PLAN' %}
+            {% set result.status_code = 1001 %}
+            {% set result.text = 'Ladeplanen er ugyldig' %}
+            {% set result.reason =
+              'Charging Window Engine har markeret planen som ugyldig'
+            %}
+
+          {% elif not is_state(
+            'binary_sensor.itme_energikompas_ev_kan_naa_deadline', 'on'
+          ) %}
+            {% set result.code = 'DEADLINE_IMPOSSIBLE' %}
+            {% set result.status_code = 1002 %}
+            {% set result.text = 'Deadline kan ikke nås' %}
+            {% set result.reason =
+              'EV Calculation Engine vurderer, at ladningen ikke kan afsluttes inden deadline'
+            %}
+
+          {% elif not is_state(
+            'binary_sensor.itme_energikompas_ev_ladeplan_klar', 'on'
+          ) %}
+            {% set result.code = 'WAITING_FOR_PLAN' %}
+            {% set result.status_code = 1003 %}
+            {% set result.text = 'Venter på gyldig ladeplan' %}
+            {% set result.reason =
+              state_attr(
+                'binary_sensor.itme_energikompas_ev_ladeplan_klar',
+                'statusbeskrivelse'
+              ) | default('Charging Planner er ikke klar', true)
+            %}
+
+          {% elif planned_start is none or planned_end is none %}
+            {% set result.code = 'WAITING_FOR_PLAN' %}
+            {% set result.text = 'Venter på gyldig ladeplan' %}
+            {% set result.reason =
+              'Planlagt start eller slut mangler'
+            %}
+
+          {% elif now() < planned_start %}
+            {% set result.code = 'WAITING_FOR_START' %}
+            {% set result.status_code = 1004 %}
+            {% set result.text = 'Venter på planlagt start' %}
+            {% set result.next_change = planned_start.isoformat() %}
+            {% set result.reason =
+              'Det planlagte ladeforløb er endnu ikke begyndt'
+            %}
+
+          {% elif now() < planned_end %}
+            {% set result.code = 'CHARGING_RECOMMENDED' %}
+            {% set result.status_code = 1005 %}
+            {% set result.text = 'Opladning anbefalet' %}
+            {% set result.charging_recommended = true %}
+            {% set result.next_change = planned_end.isoformat() %}
+            {% set result.reason =
+              'Det aktuelle tidspunkt ligger i den planlagte ladeperiode'
+            %}
+
+          {% else %}
+            {% set result.code = 'PLAN_COMPLETED' %}
+            {% set result.status_code = 1006 %}
+            {% set result.text = 'Planlagt opladning afsluttet' %}
+            {% set result.reason =
+              'Det planlagte sluttidspunkt er passeret'
+            %}
+          {% endif %}
+
+          {{
+            {
+              'code': result.code,
+              'status_code': result.status_code,
+              'text': result.text,
+              'charging_recommended':
+                result.charging_recommended,
+              'next_change': result.next_change,
+              'reason': result.reason,
+              'planned_start':
+                planned_start.isoformat()
+                if planned_start is not none
+                else none,
+              'planned_end':
+                planned_end.isoformat()
+                if planned_end is not none
+                else none,
+              'deadline':
+                deadline.isoformat()
+                if deadline is not none
+                else none,
+              'evaluated_at': now().isoformat()
+            } | to_json
+          }}
+
+  binary_sensor:
+    - name: ITME EnergiKompas EV Ladning Anbefalet
+      default_entity_id: binary_sensor.itme_energikompas_ev_ladning_anbefalet
+      unique_id: itme_energikompas_ev_charging_recommended
+      icon: >
+        {% set decision = itme_energikompas_ev_decision | from_json %}
+        {% if decision.charging_recommended %}
+          mdi:ev-station
+        {% else %}
+          mdi:ev-station-off
+        {% endif %}
+
+      state: >
+        {% set decision = itme_energikompas_ev_decision | from_json %}
+        {{ decision.charging_recommended }}
+
+      attributes:
+        tilstand: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.code }}
+
+        statuskode: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.status_code }}
+
+        beslutningskode: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.code }}
+
+        beslutning: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.text }}
+
+        begrundelse: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.reason }}
+
+        evalueret: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.evaluated_at }}
+
+  sensor:
+    - name: ITME EnergiKompas EV Beslutning
+      default_entity_id: sensor.itme_energikompas_ev_beslutning
+      unique_id: itme_energikompas_ev_charging_decision
+      icon: >
+        {% set decision = itme_energikompas_ev_decision | from_json %}
+        {% if decision.code == 'CHARGING_RECOMMENDED' %}
+          mdi:play-circle-outline
+        {% elif decision.code == 'WAITING_FOR_START' %}
+          mdi:clock-outline
+        {% elif decision.code == 'PLAN_COMPLETED' %}
+          mdi:check-circle-outline
+        {% elif decision.code in [
+          'INVALID_PLAN',
+          'DEADLINE_IMPOSSIBLE'
+        ] %}
+          mdi:alert-circle-outline
+        {% else %}
+          mdi:calendar-search
+        {% endif %}
+
+      state: >
+        {% set decision = itme_energikompas_ev_decision | from_json %}
+        {{ decision.text }}
+
+      attributes:
+        tilstand: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.code }}
+
+        statuskode: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.status_code }}
+
+        kode: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.code }}
+
+        begrundelse: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.reason }}
+
+        planlagt_start: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.planned_start }}
+
+        planlagt_slut: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.planned_end }}
+
+        deadline: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.deadline }}
+
+        evalueret: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {{ decision.evaluated_at }}
+
+    - name: ITME EnergiKompas EV Næste Statusskift
+      default_entity_id: sensor.itme_energikompas_ev_naeste_statusskift
+      unique_id: itme_energikompas_ev_next_status_change
+      device_class: timestamp
+      icon: mdi:timeline-clock-outline
+
+      availability: >
+        {% set decision = itme_energikompas_ev_decision | from_json %}
+        {{ decision.next_change is not none }}
+
+      state: >
+        {% set decision = itme_energikompas_ev_decision | from_json %}
+        {{
+          decision.next_change
+          if decision.next_change is not none
+          else none
+        }}
+
+      attributes:
+        kommende_beslutning: >
+          {% set decision = itme_energikompas_ev_decision | from_json %}
+          {% if decision.code == 'WAITING_FOR_START' %}
+            Opladning anbefalet
+          {% elif decision.code == 'CHARGING_RECOMMENDED' %}
+            Planlagt opladning afsluttet
+          {% else %}
+            Intet planlagt statusskift
+          {% endif %}
+
+
+# =============================================================================
+# ITME EnergiKompas – EV Published Plan Controller
+# Version: 1.0.0
+#
+# Purpose:
+#   Separates the continuously optimized Planner Plan from the Published Plan
+#   that may generate the user-facing N1001 notification.
+#
+# Publication rules:
+#   - The first valid plan is published.
+#   - Manual recalculation publishes the resulting plan after an 8-second wait.
+#   - Periodic background optimization never changes the Published Plan ID.
+#   - An unchanged manual recalculation does not generate N1001.
+#
+# Output:
+#   sensor.itme_energikompas_ev_published_plan_id
+# =============================================================================
+
+- triggers:
+    - trigger: homeassistant
+      event: start
+      id: startup
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_plan_id
+      id: planner_changed
+
+    - trigger: state
+      entity_id: input_button.itme_energikompas_ev_genberegn_ladeplan
+      id: manual_recalculation
+
+  actions:
+    - choose:
+        - conditions: "{{ trigger.id == 'manual_recalculation' }}"
+          sequence:
+            - delay: "00:00:08"
+
+  sensor:
+    - name: ITME EnergiKompas EV Published Plan ID
+      default_entity_id: sensor.itme_energikompas_ev_published_plan_id
+      unique_id: itme_energikompas_ev_published_plan_id
+      icon: mdi:book-check-outline
+
+      availability: >
+        {{
+          states('sensor.itme_energikompas_ev_plan_id')
+            not in ['unknown', 'unavailable', 'none', '']
+          or this.state
+            not in ['unknown', 'unavailable', 'none', '']
+        }}
+
+      state: >
+        {% set current = states('sensor.itme_energikompas_ev_plan_id') %}
+        {% set previous = this.state %}
+
+        {% if current in ['unknown', 'unavailable', 'none', ''] %}
+          {{ previous }}
+        {% elif trigger.id == 'manual_recalculation' %}
+          {{ current }}
+        {% elif previous in ['unknown', 'unavailable', 'none', ''] %}
+          {{ current }}
+        {% else %}
+          {{ previous }}
+        {% endif %}
+
+      attributes:
+        planner_plan_id: >
+          {{ states('sensor.itme_energikompas_ev_plan_id') }}
+
+        published_at: >
+          {% set current = states('sensor.itme_energikompas_ev_plan_id') %}
+          {% set previous = this.state %}
+
+          {% if
+            current not in ['unknown', 'unavailable', 'none', '']
+            and (
+              previous in ['unknown', 'unavailable', 'none', '']
+              or (
+                trigger.id == 'manual_recalculation'
+                and current != previous
+              )
+            )
+          %}
+            {{ now().isoformat() }}
+          {% else %}
+            {{ this.attributes.get('published_at') }}
+          {% endif %}
+
+        publication_reason: >
+          {% set current = states('sensor.itme_energikompas_ev_plan_id') %}
+          {% set previous = this.state %}
+
+          {% if
+            previous in ['unknown', 'unavailable', 'none', '']
+            and current not in ['unknown', 'unavailable', 'none', '']
+          %}
+            Første gyldige ladeplan
+          {% elif
+            trigger.id == 'manual_recalculation'
+            and current != previous
+          %}
+            Manuel genberegning gav en ændret ladeplan
+          {% elif trigger.id == 'manual_recalculation' %}
+            Manuel genberegning gav samme ladeplan
+          {% else %}
+            Baggrundsberegning – ikke publiceret
+          {% endif %}
+
+
+# =============================================================================
+# ITME EnergiKompas – EV Active Plan Lifecycle
+# Version: 1.0.3
+#
+# Fixes:
+#   - Completion has priority over a recommendation that remains on briefly.
+#   - A completed plan cannot become ACTIVE again.
+#   - COMPLETED is released to IDLE after the recommendation turns off.
+#   - A genuinely new Plan ID may move directly to PLANNED.
+#
+# Lifecycle:
+#   IDLE -> PLANNED -> ACTIVE -> COMPLETED -> PLANNED/IDLE
+#
+# Notifications:
+#   N1002 is generated once when lifecycle enters ACTIVE.
+#   N1003 is generated once when lifecycle enters COMPLETED.
+#
+# Output:
+#   sensor.itme_energikompas_ev_plan_lifecycle
+# =============================================================================
+
+- triggers:
+    - trigger: homeassistant
+      event: start
+      id: startup
+
+    - trigger: time_pattern
+      minutes: "/1"
+      id: clock
+
+    - trigger: state
+      entity_id: binary_sensor.itme_energikompas_ev_ladning_anbefalet
+      id: recommendation
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_plan_id
+      id: planner
+
+  sensor:
+    - name: ITME EnergiKompas EV Plan Lifecycle
+      default_entity_id: sensor.itme_energikompas_ev_plan_lifecycle
+      unique_id: itme_energikompas_ev_plan_lifecycle
+      icon: mdi:state-machine
+
+      state: >-
+        {% set previous = this.state %}
+        {% set recommendation =
+          is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
+        %}
+        {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
+        {% set completed_plan_id =
+          this.attributes.get('completed_plan_id')
+        %}
+        {% set active_end_raw =
+          this.attributes.get('active_plan_end')
+        %}
+        {% set active_end_reached =
+          active_end_raw not in [none, '', 'unknown', 'unavailable']
+          and as_timestamp(now()) >= as_timestamp(active_end_raw)
+        %}
+        {% set current_plan_valid =
+          current_plan_id not in ['unknown', 'unavailable', 'none', '']
+        %}
+        {% set current_is_completed =
+          current_plan_valid
+          and completed_plan_id not in [none, '', 'unknown', 'unavailable']
+          and current_plan_id == completed_plan_id
+        %}
+        {% set new_plan_available =
+          current_plan_valid
+          and completed_plan_id not in [none, '', 'unknown', 'unavailable']
+          and current_plan_id != completed_plan_id
+        %}
+
+        {% if previous == 'ACTIVE' and active_end_reached %}
+          COMPLETED
+
+        {# A genuinely new plan may leave COMPLETED immediately. #}
+        {% elif previous == 'COMPLETED' and new_plan_available %}
+          PLANNED
+
+        {# Keep COMPLETED while the old recommendation is still on. #}
+        {% elif previous == 'COMPLETED' and recommendation %}
+          COMPLETED
+
+        {# Once the recommendation is off, release the completed plan to IDLE. #}
+        {% elif previous == 'COMPLETED' %}
+          IDLE
+
+        {% elif previous == 'ACTIVE' %}
+          ACTIVE
+
+        {% elif
+          recommendation
+          and current_plan_valid
+          and not current_is_completed
+        %}
+          ACTIVE
+
+        {# Never publish the already completed Plan ID as PLANNED again. #}
+        {% elif current_plan_valid and not current_is_completed %}
+          PLANNED
+
+        {% else %}
+          IDLE
+        {% endif %}
+
+      attributes:
+        active_plan_id: >-
+          {% set previous = this.state %}
+          {% set old = this.attributes.get('active_plan_id') %}
+          {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
+          {% set completed_plan_id =
+            this.attributes.get('completed_plan_id')
+          %}
+          {% set recommendation =
+            is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
+          %}
+          {% set valid =
+            current_plan_id not in ['unknown', 'unavailable', 'none', '']
+          %}
+          {% set already_completed =
+            completed_plan_id not in [none, '', 'unknown', 'unavailable']
+            and current_plan_id == completed_plan_id
+          %}
+
+          {% if
+            recommendation
+            and valid
+            and not already_completed
+            and (
+              previous != 'ACTIVE'
+              or old in [none, '', 'unknown', 'unavailable']
+              or old != current_plan_id
+            )
+          %}
+            {{ current_plan_id }}
+          {% else %}
+            {{ old }}
+          {% endif %}
+
+        active_plan_start: >-
+          {% set previous = this.state %}
+          {% set old = this.attributes.get('active_plan_start') %}
+          {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
+          {% set old_plan_id = this.attributes.get('active_plan_id') %}
+          {% set recommendation =
+            is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
+          %}
+
+          {% if
+            recommendation
+            and current_plan_id not in ['unknown', 'unavailable', 'none', '']
+            and (
+              previous != 'ACTIVE'
+              or old in [none, '', 'unknown', 'unavailable']
+              or old_plan_id != current_plan_id
+            )
+          %}
+            {{
+              as_local(
+                as_datetime(
+                  states('sensor.itme_energikompas_ev_planlagt_ladestart')
+                )
+              ).isoformat()
+            }}
+          {% else %}
+            {{ old }}
+          {% endif %}
+
+        active_plan_end: >-
+          {% set previous = this.state %}
+          {% set old = this.attributes.get('active_plan_end') %}
+          {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
+          {% set old_plan_id = this.attributes.get('active_plan_id') %}
+          {% set recommendation =
+            is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
+          %}
+
+          {% if
+            recommendation
+            and current_plan_id not in ['unknown', 'unavailable', 'none', '']
+            and (
+              previous != 'ACTIVE'
+              or old in [none, '', 'unknown', 'unavailable']
+              or old_plan_id != current_plan_id
+            )
+          %}
+            {{
+              as_local(
+                as_datetime(
+                  states('sensor.itme_energikompas_ev_planlagt_ladeslut')
+                )
+              ).isoformat()
+            }}
+          {% else %}
+            {{ old }}
+          {% endif %}
+
+        active_plan_cost_dkk: >-
+          {% set previous = this.state %}
+          {% set old = this.attributes.get('active_plan_cost_dkk') %}
+          {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
+          {% set old_plan_id = this.attributes.get('active_plan_id') %}
+          {% set recommendation =
+            is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
+          %}
+
+          {% if
+            recommendation
+            and current_plan_id not in ['unknown', 'unavailable', 'none', '']
+            and (
+              previous != 'ACTIVE'
+              or old in [none, '', 'unknown', 'unavailable']
+              or old_plan_id != current_plan_id
+            )
+          %}
+            {{ states('sensor.itme_energikompas_ev_estimeret_ladepris') | float(0) }}
+          {% else %}
+            {{ old }}
+          {% endif %}
+
+        completed_plan_id: >-
+          {% set previous = this.state %}
+          {% set active_end_raw =
+            this.attributes.get('active_plan_end')
+          %}
+          {% set reached =
+            active_end_raw not in [none, '', 'unknown', 'unavailable']
+            and as_timestamp(now()) >= as_timestamp(active_end_raw)
+          %}
+
+          {% if previous == 'ACTIVE' and reached %}
+            {{ this.attributes.get('active_plan_id') }}
+          {% else %}
+            {{ this.attributes.get('completed_plan_id') }}
+          {% endif %}
+
+        completed_plan_start: >-
+          {% set previous = this.state %}
+          {% set old = this.attributes.get('completed_plan_start') %}
+          {% set active_end_raw =
+            this.attributes.get('active_plan_end')
+          %}
+          {% set reached =
+            active_end_raw not in [none, '', 'unknown', 'unavailable']
+            and as_timestamp(now()) >= as_timestamp(active_end_raw)
+          %}
+
+          {% if previous == 'ACTIVE' and reached %}
+            {{ this.attributes.get('active_plan_start') }}
+          {% else %}
+            {{ old }}
+          {% endif %}
+
+        completed_plan_end: >-
+          {% set previous = this.state %}
+          {% set old = this.attributes.get('completed_plan_end') %}
+          {% set active_end_raw =
+            this.attributes.get('active_plan_end')
+          %}
+          {% set reached =
+            active_end_raw not in [none, '', 'unknown', 'unavailable']
+            and as_timestamp(now()) >= as_timestamp(active_end_raw)
+          %}
+
+          {% if previous == 'ACTIVE' and reached %}
+            {{ this.attributes.get('active_plan_end') }}
+          {% else %}
+            {{ old }}
+          {% endif %}
+
+        completed_plan_cost_dkk: >-
+          {% set previous = this.state %}
+          {% set old = this.attributes.get('completed_plan_cost_dkk') %}
+          {% set active_end_raw =
+            this.attributes.get('active_plan_end')
+          %}
+          {% set reached =
+            active_end_raw not in [none, '', 'unknown', 'unavailable']
+            and as_timestamp(now()) >= as_timestamp(active_end_raw)
+          %}
+
+          {% if previous == 'ACTIVE' and reached %}
+            {{ this.attributes.get('active_plan_cost_dkk') }}
+          {% else %}
+            {{ old }}
+          {% endif %}
+
+        lifecycle_reason: >-
+          {% set previous = this.state %}
+          {% set recommendation =
+            is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
+          %}
+          {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
+          {% set completed_plan_id =
+            this.attributes.get('completed_plan_id')
+          %}
+          {% set active_end_raw =
+            this.attributes.get('active_plan_end')
+          %}
+          {% set active_end_reached =
+            active_end_raw not in [none, '', 'unknown', 'unavailable']
+            and as_timestamp(now()) >= as_timestamp(active_end_raw)
+          %}
+
+          {% if previous == 'ACTIVE' and active_end_reached %}
+            Det gemte sluttidspunkt for den aktive plan er nået
+          {% elif
+            previous == 'COMPLETED'
+            and recommendation
+            and current_plan_id == completed_plan_id
+          %}
+            Den afsluttede plan fastholdes, mens anbefalingen stadig er aktiv
+          {% elif
+            previous == 'COMPLETED'
+            and not recommendation
+          %}
+            Den afsluttede plan frigives til IDLE og afventer en ny plan
+          {% elif
+            previous == 'COMPLETED'
+            and current_plan_id not in ['unknown', 'unavailable', 'none', '']
+            and current_plan_id != completed_plan_id
+          %}
+            En ny plan er fundet efter den afsluttede plan
+          {% elif previous == 'ACTIVE' %}
+            Den aktive plan fastholdes indtil dens gemte sluttidspunkt
+          {% elif recommendation %}
+            Den aktuelle gyldige plan er gået i aktiv ladeperiode
+          {% elif
+            previous == 'IDLE'
+            and completed_plan_id not in [none, '', 'unknown', 'unavailable']
+            and current_plan_id == completed_plan_id
+          %}
+            Den afsluttede plan er frigivet; afventer næste plannerberegning
+          {% elif
+            current_plan_id not in ['unknown', 'unavailable', 'none', '']
+            and current_plan_id != completed_plan_id
+          %}
+            En ny plan er beregnet og afventer start
+          {% else %}
+            Ingen aktuel ladeplan
+          {% endif %}
+
+# =============================================================================
+# ITME EnergiKompas – EV Notification Engine
+# Version: 1.0.0
+#
+# Purpose:
+#   Converts selected EV events into normalized notification requests.
+#
+# Scope in ITME EnergiKompas Release 1.2:
+#   - Detects notification events.
+#   - Respects per-event user preferences.
+#   - Exposes notification status and diagnostics.
+#   - Does not call a physical notification service yet.
+#
+# Event catalogue:
+#   N1001 - Charging plan calculated
+#   N1002 - Charging should start
+#   N1003 - Charging should stop
+#   N1004 - Deadline cannot be reached
+#   N1005 - Tomorrow prices are missing
+#   N1006 - Charging plan recalculated manually
+#
+# Duplicate prevention:
+#   N1001 is triggered only when the Published Plan ID changes.
+#   Background Planner Plan changes do not generate N1001.
+#   N1006 is triggered on every manual recalculation button press.
+#   N1002 and N1003 use the same active-plan lifecycle snapshot.
+#
+# Outputs:
+#   sensor.itme_energikompas_ev_last_notification
+#   sensor.itme_energikompas_ev_notification_status
+#   sensor.itme_energikompas_ev_notification_reason
+#   binary_sensor.itme_energikompas_ev_notification_pending
+# =============================================================================
+
+- triggers:
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_published_plan_id
+      not_from:
+        - "unknown"
+        - "unavailable"
+      not_to:
+        - "unknown"
+        - "unavailable"
+      id: N1001
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_plan_lifecycle
+      to: "ACTIVE"
+      id: N1002
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_plan_lifecycle
+      to: "COMPLETED"
+      id: N1003
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_beslutning
+      to: "Deadline kan ikke nås"
+      id: N1004
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_planstatus
+      to: "Mangler morgendagens priser"
+      id: N1005
+
+    - trigger: state
+      entity_id: input_button.itme_energikompas_ev_genberegn_ladeplan
+      id: N1006
+
+  actions:
+    - variables:
+        itme_energikompas_ev_notification_event: >
+          {% set event = namespace(
+            code = trigger.id,
+            title = 'ITME EnergiKompas EV',
+            message = 'Ukendt notifikationshændelse',
+            reason = 'Ingen begrundelse tilgængelig',
+            enabled = false
+          ) %}
+
+          {% if trigger.id == 'N1001' %}
+            {% set plan_id =
+              states('sensor.itme_energikompas_ev_plan_id')
+            %}
+
+            {% set event.title = 'Ladeplan beregnet' %}
+            {% set event.message =
+              'ITME EnergiKompas har beregnet en ny eller ændret EV-ladeplan.'
+            %}
+            {% set event.reason =
+              'En ny eller ændret ladeplan er blevet publiceret til brugeren.'
+            %}
+            {% set event.enabled = is_state(
+              'input_boolean.itme_energikompas_notify_n1001_ladeplan_beregnet',
+              'on'
+            ) %}
+
+          {% elif trigger.id == 'N1002' %}
+            {% set event.title = 'Opladning bør starte' %}
+            {% set event.message =
+              'Det planlagte ladevindue er startet. Opladning anbefales nu.'
+            %}
+            {% set event.reason =
+              'Charging Decision Engine anbefaler aktiv opladning.'
+            %}
+            {% set event.enabled = is_state(
+              'input_boolean.itme_energikompas_notify_n1002_opladning_start',
+              'on'
+            ) %}
+
+          {% elif trigger.id == 'N1003' %}
+            {% set event.title = 'Opladning bør stoppe' %}
+            {% set event.message =
+              'Det planlagte ladeforløb er afsluttet.'
+            %}
+            {% set event.reason =
+              'Det gemte sluttidspunkt for den aktive ladeplan er nået.'
+            %}
+            {% set event.enabled = is_state(
+              'input_boolean.itme_energikompas_notify_n1003_opladning_stop',
+              'on'
+            ) %}
+
+          {% elif trigger.id == 'N1004' %}
+            {% set event.title = 'Deadline kan ikke nås' %}
+            {% set event.message =
+              'Det aktuelle opladningsmål kan ikke afsluttes inden deadline.'
+            %}
+            {% set event.reason =
+              state_attr(
+                'sensor.itme_energikompas_ev_beslutning',
+                'begrundelse'
+              ) | default('Utilstrækkelig tilgængelig ladetid', true)
+            %}
+            {% set event.enabled = is_state(
+              'input_boolean.itme_energikompas_notify_n1004_deadline_umulig',
+              'on'
+            ) %}
+
+          {% elif trigger.id == 'N1005' %}
+            {% set event.title = 'Morgendagens priser mangler' %}
+            {% set event.message =
+              'ITME EnergiKompas kan endnu ikke beregne en komplet ladeplan.'
+            %}
+            {% set event.reason =
+              'Ladeperioden kræver morgendagens Nord Pool-priser.'
+            %}
+            {% set event.enabled = is_state(
+              'input_boolean.itme_energikompas_notify_n1005_mangler_morgendagens_priser',
+              'on'
+            ) %}
+
+          {% elif trigger.id == 'N1006' %}
+            {% set event.title = 'Ladeplan genberegnet' %}
+            {% set event.message =
+              'Manuel genberegning af EV-ladeplanen er startet.'
+            %}
+            {% set event.reason =
+              'Brugeren aktiverede Genberegn ladeplan.'
+            %}
+            {% set event.enabled = is_state(
+              'input_boolean.itme_energikompas_notify_n1006_ladeplan_genberegnet',
+              'on'
+            ) %}
+          {% endif %}
+
+          {{
+            {
+              'code': event.code,
+              'title': event.title,
+              'message': event.message,
+              'reason': event.reason,
+              'enabled': event.enabled,
+              'occurred_at': now().isoformat(),
+              'plan_id':
+                plan_id
+                if trigger.id == 'N1001' and plan_id is defined
+                else none
+            } | to_json
+          }}
+
+  sensor:
+    - name: ITME EnergiKompas EV Seneste Notifikation
+      default_entity_id: sensor.itme_energikompas_ev_last_notification
+      unique_id: itme_energikompas_ev_last_notification
+      icon: mdi:bell-outline
+
+      state: >
+        {% set event = itme_energikompas_ev_notification_event | from_json %}
+        {{ event.code }}
+
+      attributes:
+        titel: >
+          {% set event = itme_energikompas_ev_notification_event | from_json %}
+          {{ event.title }}
+
+        besked: >
+          {% set event = itme_energikompas_ev_notification_event | from_json %}
+          {{ event.message }}
+
+        begrundelse: >
+          {% set event = itme_energikompas_ev_notification_event | from_json %}
+          {{ event.reason }}
+
+        aktiveret_i_indstillinger: >
+          {% set event = itme_energikompas_ev_notification_event | from_json %}
+          {{ event.enabled }}
+
+        udloest: >
+          {% set event = itme_energikompas_ev_notification_event | from_json %}
+          {{ event.occurred_at }}
+
+        plan_id: >
+          {% set event = itme_energikompas_ev_notification_event | from_json %}
+          {{ event.plan_id if event.plan_id is not none else none }}
+
+
+# =============================================================================
+# ITME EnergiKompas – EV Notification Summary
+# Version: 2.0.0
+#
+# Creates user-readable status entities from the latest notification event.
+# =============================================================================
+
+- sensor:
+    - name: ITME EnergiKompas EV Notifikationsstatus
+      default_entity_id: sensor.itme_energikompas_ev_notification_status
+      unique_id: itme_energikompas_ev_notification_status
+      icon: mdi:bell-check-outline
+
+      state: >
+        {% set enabled =
+          state_attr(
+            'sensor.itme_energikompas_ev_last_notification',
+            'aktiveret_i_indstillinger'
+          )
+        %}
+        {% set occurred =
+          as_datetime(
+            state_attr(
+              'sensor.itme_energikompas_ev_last_notification',
+              'udloest'
+            )
+          )
+        %}
+
+        {% if occurred is none %}
+          Ingen hændelse
+        {% else %}
+          Registreret til diagnostik
+        {% endif %}
+
+      attributes:
+        kode: >
+          {{ states('sensor.itme_energikompas_ev_last_notification') }}
+
+        titel: >
+          {{
+            state_attr(
+              'sensor.itme_energikompas_ev_last_notification',
+              'titel'
+            )
+          }}
+
+        besked: >
+          {{
+            state_attr(
+              'sensor.itme_energikompas_ev_last_notification',
+              'besked'
+            )
+          }}
+
+    - name: ITME EnergiKompas EV Notifikationsårsag
+      default_entity_id: sensor.itme_energikompas_ev_notification_reason
+      unique_id: itme_energikompas_ev_notification_reason
+      icon: mdi:information-outline
+
+      state: >
+        {{
+          state_attr(
+            'sensor.itme_energikompas_ev_last_notification',
+            'begrundelse'
+          ) | default('Ingen hændelse registreret', true)
+        }}
+
+  binary_sensor:
+    - name: ITME EnergiKompas EV Notifikation Afventer
+      default_entity_id: binary_sensor.itme_energikompas_ev_notification_pending
+      unique_id: itme_energikompas_ev_notification_pending
+      icon: mdi:bell-badge-outline
+
+      state: >
+        false
+
+      attributes:
+        purpose: >
+          N1001-N1006 er interne diagnostikhændelser i Notification Engine
+          v1.23.0 og udsendes ikke direkte som brugerbeskeder.
+
+# =============================================================================
+# ITME EnergiKompas – EV Diagnostic Event Boundary
+# Version: 2.0.0
+#
+# N1001-N1006 remain available for dashboard diagnostics and troubleshooting.
+# They are not routed to script.itme_energikompas_send_notification.
+#
+# All user-facing EV push notifications are delivered exclusively by:
+#   automation.itme_energikompas_intelligent_elbilnotifikation
+# =============================================================================
+
+###############################################################################
+# ITME EnergiKompas
+# Template: Intelligent EV Recommendation Engine – Phase 1
+# Version: 1.0.0
+#
+# Purpose:
+#   Converts the existing Charging Planner and Decision Engine output into one
+#   stable user recommendation without creating a second charging planner.
+#
+# States:
+#   CHARGE_NOW
+#   WAIT
+#   NO_PLAN
+#   NO_PRICE_DATA
+###############################################################################
+
+- sensor:
+    - name: ITME EnergiKompas EV Intelligent Recommendation
+      default_entity_id: sensor.itme_energikompas_ev_intelligent_recommendation
+      unique_id: itme_energikompas_ev_intelligent_recommendation
+      icon: mdi:car-clock
+
+      state: >-
+        {% set lifecycle = states('sensor.itme_energikompas_ev_plan_lifecycle') %}
+        {% set planned_start =
+          states('sensor.itme_energikompas_ev_planlagt_ladestart')
+        %}
+        {% set price_ok =
+          states('sensor.itme_energikompas_aktuel_elpris')
+            not in ['unknown', 'unavailable', 'none', '']
+        %}
+
+        {% if not price_ok %}
+          NO_PRICE_DATA
+        {% elif lifecycle == 'ACTIVE'
+          or is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
+        %}
+          CHARGE_NOW
+        {% elif lifecycle == 'PLANNED'
+          and planned_start
+            not in ['unknown', 'unavailable', 'none', '']
+        %}
+          {% set start = as_datetime(planned_start) %}
+          {% set minutes =
+            ((as_timestamp(start) - as_timestamp(now())) / 60) | round(0)
+          %}
+          {% if minutes <= 5 %}
+            CHARGE_NOW
+          {% else %}
+            WAIT
+          {% endif %}
+        {% else %}
+          NO_PLAN
+        {% endif %}
+
+      attributes:
+        recommendation_id: >-
+          {% set state_value = this.state %}
+          {% set planned_start =
+            states('sensor.itme_energikompas_ev_planlagt_ladestart')
+          %}
+          {% if state_value == 'WAIT' %}
+            {{ state_value ~ '|' ~ planned_start }}
+          {% elif state_value == 'CHARGE_NOW' %}
+            CHARGE_NOW
+          {% else %}
+            {{ state_value }}
+          {% endif %}
+
+        planned_start: >-
+          {% set value = states('sensor.itme_energikompas_ev_planlagt_ladestart') %}
+          {{ value if value not in ['unknown', 'unavailable', 'none', '']
+             else none }}
+
+        planned_end: >-
+          {% set value = states('sensor.itme_energikompas_ev_planlagt_ladeslut') %}
+          {{ value if value not in ['unknown', 'unavailable', 'none', '']
+             else none }}
+
+        wait_minutes: >-
+          {% set value = states('sensor.itme_energikompas_ev_planlagt_ladestart') %}
+          {% if
+            this.state == 'WAIT'
+            and value not in ['unknown', 'unavailable', 'none', '']
+          %}
+            {{
+              [0, ((as_timestamp(as_datetime(value)) - as_timestamp(now()))
+              / 60) | round(0) | int] | max
+            }}
+          {% else %}
+            0
+          {% endif %}
+
+        current_price_dkk_kwh: >-
+          {{ states('sensor.itme_energikompas_aktuel_elpris') | float(0) | round(2) }}
+
+        planned_average_price_dkk_kwh: >-
+          {{
+            states('sensor.itme_energikompas_ev_gennemsnitlig_ladepris')
+            | float(0)
+            | round(2)
+          }}
+
+        estimated_cost_dkk: >-
+          {{
+            states('sensor.itme_energikompas_ev_estimeret_ladepris')
+            | float(0)
+            | round(2)
+          }}
+
+        reason: >-
+          {% if this.state == 'CHARGE_NOW' %}
+            Den eksisterende Charging Decision Engine anbefaler opladning nu,
+            eller den planlagte start er nået.
+          {% elif this.state == 'WAIT' %}
+            Der findes en gyldig ladeplan med et senere anbefalet starttidspunkt.
+          {% elif this.state == 'NO_PRICE_DATA' %}
+            Den aktuelle elpris er ikke tilgængelig.
+          {% else %}
+            Der findes ingen aktiv eller planlagt ladeplan.
+          {% endif %}
+
+        title: >-
+          {% if this.state == 'CHARGE_NOW' %}
+            🚗 Oplad bilen nu
+          {% elif this.state == 'WAIT' %}
+            🚗 Vent med opladningen
+          {% elif this.state == 'NO_PRICE_DATA' %}
+            🚗 Prisdata mangler
+          {% else %}
+            🚗 Ingen aktiv ladeplan
+          {% endif %}
+
+        message: >-
+          {% set start =
+            state_attr(
+              'sensor.itme_energikompas_ev_intelligent_recommendation',
+              'planned_start'
+            )
+          %}
+          {% set wait =
+            state_attr(
+              'sensor.itme_energikompas_ev_intelligent_recommendation',
+              'wait_minutes'
+            ) | int(0)
+          %}
+          {% set current =
+            states('sensor.itme_energikompas_aktuel_elpris') | float(0) | round(2)
+          %}
+          {% set planned =
+            states('sensor.itme_energikompas_ev_gennemsnitlig_ladepris')
+            | float(0) | round(2)
+          %}
+          {% set cost =
+            states('sensor.itme_energikompas_ev_estimeret_ladepris')
+            | float(0) | round(2)
+          %}
+
+          {% if this.state == 'CHARGE_NOW' %}
+            Det er nu det anbefalede tidspunkt at oplade elbilen.
+
+            Aktuel elpris:
+            {{ current }} kr./kWh
+
+            Forventet pris for ladeforløbet:
+            {{ cost }} kr.
+          {% elif this.state == 'WAIT' %}
+            Det kan betale sig at vente cirka
+            {% if wait >= 60 %}
+              {{ (wait / 60) | int }} timer og {{ wait % 60 }} minutter.
+            {% else %}
+              {{ wait }} minutter.
+            {% endif %}
+
+            Anbefalet start:
+            {{ as_local(as_datetime(start)).strftime('%H:%M')
+               if start else 'Ukendt' }}
+
+            Aktuel elpris:
+            {{ current }} kr./kWh
+
+            Forventet gennemsnitspris under opladning:
+            {{ planned }} kr./kWh
+          {% elif this.state == 'NO_PRICE_DATA' %}
+            ITME EnergiKompas kan ikke give en anbefaling, fordi den aktuelle elpris
+            ikke er tilgængelig.
+          {% else %}
+            Der er ingen aktiv ladeplan.
+
+            ITME EnergiKompas sender en ny anbefaling, når Charging Planner har oprettet
+            en gyldig plan.
+          {% endif %}

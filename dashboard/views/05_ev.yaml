@@ -1,0 +1,66 @@
+###############################################################################
+# ITME EnergiKompas Dashboard – EV UX v2.0
+# Version: 2.0.0
+#
+# Purpose:
+#   Desktop-first EV overview using existing normalized ITME EnergiKompas entities.
+#
+# Battery handling:
+#   When the vehicle is not connected, the dashboard shows:
+#   "Batteriniveau – Ingen bil tilsluttet"
+#   instead of exposing an unavailable battery entity.
+###############################################################################
+
+title: EV
+path: ev
+icon: mdi:car-electric
+
+type: sections
+max_columns: 2
+
+sections:
+  ###########################################################################
+  # Left column
+  ###########################################################################
+  - type: grid
+    cards:
+      - type: heading
+        heading: EV-status
+        icon: mdi:car-electric
+
+      - !include ../cards/ev/ev_status.yaml
+
+      - type: heading
+        heading: Opladningsbetingelser
+        icon: mdi:transmission-tower-import
+
+      - !include ../cards/ev/charging_conditions.yaml
+
+      - type: heading
+        heading: Ladeplan
+        icon: mdi:calendar-clock
+
+      - !include ../cards/ev/charging_plan.yaml
+
+  ###########################################################################
+  # Right column
+  ###########################################################################
+  - type: grid
+    cards:
+      - type: heading
+        heading: Batteri
+        icon: mdi:car-battery
+
+      - !include ../cards/ev/battery_status.yaml
+
+      - type: heading
+        heading: Ladehistorik
+        icon: mdi:chart-line
+
+      - !include ../cards/ev/charging_history.yaml
+
+      - type: heading
+        heading: Bilprofil
+        icon: mdi:car-info
+
+      - !include ../cards/ev/vehicle_profile.yaml

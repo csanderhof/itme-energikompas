@@ -1,0 +1,123 @@
+# ITME EnergiKompas – Saveeye MQTT Data Source
+
+  sensor:
+    - name: "ITME EnergiKompas Aktuelt Effektforbrug"
+      unique_id: itme_energikompas_current_power
+      default_entity_id: sensor.itme_energikompas_aktuelt_effektforbrug
+
+      state_topic: "saveeye/telemetry"
+      value_template: "{{ value_json.activeActualConsumption.total | float }}"
+
+      unit_of_measurement: "W"
+      device_class: power
+      state_class: measurement
+
+      icon: mdi:flash
+
+      device:
+        identifiers:
+          - saveeye_energy_meter
+        name: SaveEye
+        manufacturer: SaveEye
+        model: Pulse Counter - Base
+
+    - name: "ITME EnergiKompas Intern Energitæller"
+      unique_id: itme_energikompas_total_energy
+      default_entity_id: sensor.itme_energikompas_samlet_energiforbrug
+
+      state_topic: "saveeye/telemetry"
+      value_template: "{{ (value_json.activeTotalConsumption.total | float / 1000) | round(3) }}"
+
+      unit_of_measurement: "kWh"
+      device_class: energy
+      state_class: total_increasing
+
+      icon: mdi:lightning-bolt
+
+      device:
+        identifiers:
+          - saveeye_energy_meter
+        name: SaveEye
+        manufacturer: SaveEye
+        model: Pulse Counter - Base
+
+    - name: "ITME EnergiKompas WiFi-signal"
+      unique_id: itme_energikompas_wifi_signal
+      default_entity_id: sensor.itme_energikompas_wifi_signal
+
+      state_topic: "saveeye/telemetry"
+      value_template: "{{ value_json.wifiRssi | int }}"
+
+      unit_of_measurement: "dBm"
+      device_class: signal_strength
+      state_class: measurement
+
+      icon: mdi:wifi
+
+      entity_category: diagnostic
+
+      device:
+        identifiers:
+          - saveeye_energy_meter
+        name: SaveEye
+        manufacturer: SaveEye
+        model: Pulse Counter - Base
+
+    - name: "ITME EnergiKompas Seneste Måling"
+      unique_id: itme_energikompas_last_measurement
+      default_entity_id: sensor.itme_energikompas_last_measurement
+
+      state_topic: "saveeye/telemetry"
+      value_template: "{{ value_json.timestamp ~ '+00:00' }}"
+
+      # Markér sensoren som unavailable, hvis der ikke er modtaget
+      # en ny MQTT-meddelelse i 300 sekunder.
+      expire_after: 300
+
+      device_class: timestamp
+
+      icon: mdi:clock-outline
+
+      entity_category: diagnostic
+
+      device:
+        identifiers:
+          - saveeye_energy_meter
+        name: SaveEye
+        manufacturer: SaveEye
+        model: Pulse Counter - Base
+
+    - name: "ITME EnergiKompas Serienummer"
+      unique_id: itme_energikompas_device_serial_number
+      default_entity_id: sensor.itme_energikompas_serienummer
+
+      state_topic: "saveeye/telemetry"
+      value_template: "{{ value_json.saveeyeDeviceSerialNumber }}"
+
+
+      icon: mdi:identifier
+      entity_category: diagnostic
+
+      device:
+        identifiers:
+          - saveeye_energy_meter
+        name: SaveEye
+        manufacturer: SaveEye
+        model: Pulse Counter - Base
+
+    - name: "ITME EnergiKompas Målertype"
+      unique_id: itme_energikompas_meter_type
+      default_entity_id: sensor.itme_energikompas_malertype
+
+      state_topic: "saveeye/telemetry"
+      value_template: "{{ value_json.meterType }}"
+
+      icon: mdi:meter-electric-outline
+      entity_category: diagnostic
+
+      device:
+        identifiers:
+          - saveeye_energy_meter
+        name: SaveEye
+        manufacturer: SaveEye
+        model: Pulse Counter - Base

@@ -1,0 +1,98 @@
+###############################################################################
+# ITME EnergiKompas – Live Energy Dashboard Card
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Displays the current electrical load, load classification, raw Nord Pool
+#   spot price and the final electricity price paid by the user.
+#
+# Data Sources:
+#   sensor.itme_energikompas_aktuelt_effektforbrug
+#   sensor.itme_energikompas_belastning
+#   sensor.itme_energikompas_spotpris_kvarter
+#   sensor.itme_energikompas_aktuel_elpris
+
+# Dependencies:
+#   Home Assistant Gauge Card
+#   Home Assistant Tile Card
+#   Home Assistant Entities Card
+#
+# Used By:
+#   dashboard/views/04_energy.yaml
+#
+# Version:
+#   1.2.0
+#
+# Change History:
+#   1.0.0 - Initial implementation.
+#   1.1.0 - Added reusable load classification sensor.
+#   1.1.1 - Corrected load sensor entity ID.
+#   1.2.0 - Removed hardcoded Nord Pool DK1 entity and replaced it with
+#           ITME EnergiKompas's internal spot-price entity.
+###############################################################################
+
+type: vertical-stack
+
+cards:
+
+  #############################################################################
+  # Current Power Consumption
+  #
+  # The gauge provides an immediate visual indication of the current household
+  # electrical load.
+  #############################################################################
+
+  - type: gauge
+    entity: sensor.itme_energikompas_aktuelt_effektforbrug
+    name: Aktuelt effektforbrug
+    min: 0
+    max: 11000
+    unit: W
+    needle: true
+
+    severity:
+      green: 0
+      yellow: 3000
+      red: 7000
+
+  #############################################################################
+  # Load Classification
+  #
+  # The calculation is intentionally kept outside the dashboard. The template
+  # sensor can therefore be reused by future automations and EV charging logic.
+  #############################################################################
+
+  - type: tile
+    entity: sensor.itme_energikompas_belastning
+    name: Belastningsniveau
+    vertical: false
+    tap_action:
+      action: more-info
+
+    #############################################################################
+  # Electricity Prices
+  #
+  # The prices are displayed as compact horizontal tiles to reduce vertical
+  # space while keeping the raw spot price and calculated total price separate.
+  #############################################################################
+
+  - type: grid
+    columns: 2
+    square: false
+
+    cards:
+
+      - type: tile
+        entity: sensor.itme_energikompas_aktuel_elpris
+        name: Samlet elpris
+        icon: mdi:cash
+        vertical: false
+        tap_action:
+          action: more-info
+
+      - type: tile
+        entity: sensor.itme_energikompas_spotpris_kvarter
+        name: Nord Pool spotpris
+        icon: mdi:chart-line
+        vertical: false
+        tap_action:
+          action: more-info

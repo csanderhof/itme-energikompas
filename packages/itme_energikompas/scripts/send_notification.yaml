@@ -1,0 +1,160 @@
+###############################################################################
+# ITME EnergiKompas
+# Script: Send Notification
+# Entity: script.itme_energikompas_send_notification
+# Version: 0.4.0
+#
+# Purpose:
+# Sends ITME EnergiKompas notifications using the selected notification method.
+#
+# Supported methods:
+# - Notify Service
+# - Persistent Notification
+#
+# Safety:
+# - All notifications are blocked by the global notification switch.
+# - The configured notify service is validated before use.
+# - Invalid notify configuration creates a persistent warning instead.
+###############################################################################
+
+itme_energikompas_send_notification:
+  alias: "ITME EnergiKompas – Send notifikation"
+  description: "Sender en ITME EnergiKompas-notifikation via den valgte notifikationstype."
+  icon: mdi:message-arrow-right
+  mode: queued
+  max: 10
+
+  fields:
+    title:
+      name: Titel
+      description: Notifikationens overskrift.
+      required: true
+      selector:
+        text:
+
+    message:
+      name: Besked
+      description: Notifikationens indhold.
+      required: true
+      selector:
+        text:
+          multiline: true
+
+  sequence:
+
+    ###########################################################################
+    # Global notification switch
+    ###########################################################################
+
+    - condition: state
+      entity_id: input_boolean.itme_energikompas_notification_enable
+      state: "on"
+
+    ###########################################################################
+    # Prepare variables
+    ###########################################################################
+
+    - variables:
+        notification_service: >-
+          {{
+            states('input_text.itme_energikompas_notification_service')
+            | trim
+            | lower
+          }}
+
+        notification_service_valid: >-
+          {{
+            notification_service.startswith('notify.')
+            and notification_service | length > 7
+            and ' ' not in notification_service
+          }}
+
+    ###########################################################################
+    # Select notification method
+    ###########################################################################
+
+    - choose:
+
+        #######################################################################
+        # Method 1: Valid Notify Service
+        #######################################################################
+
+        - conditions:
+            - condition: state
+              entity_id: input_select.itme_energikompas_notification_method
+              state: "Notify Service"
+
+            - condition: template
+              value_template: "{{ notification_service_valid }}"
+
+          sequence:
+            - action: "{{ notification_service }}"
+              data:
+                title: "{{ title }}"
+                message: "{{ message }}"
+
+        #######################################################################
+        # Method 2: Invalid Notify Service
+        #######################################################################
+
+        - conditions:
+            - condition: state
+              entity_id: input_select.itme_energikompas_notification_method
+              state: "Notify Service"
+
+            - condition: template
+              value_template: "{{ not notification_service_valid }}"
+
+          sequence:
+            - action: persistent_notification.create
+              data:
+                notification_id: itme_energikompas_notification_service_error
+                title: "ITME EnergiKompas – Fejl i notify-tjeneste"
+                message: >-
+                  ITME EnergiKompas kunne ikke sende notifikationen "{{ title }}".
+
+                  Den konfigurerede notify-tjeneste er ugyldig:
+
+                  {{ notification_service | default('Ingen værdi') }}
+
+                  Ret værdien i:
+                  input_text.itme_energikompas_notification_service
+
+                  Et gyldigt eksempel er:
+                  Vælg en eksisterende Home Assistant notify-tjeneste,
+                  som begynder med "notify."
+
+        #######################################################################
+        # Method 3: Persistent Notification
+        #######################################################################
+
+        - conditions:
+            - condition: state
+              entity_id: input_select.itme_energikompas_notification_method
+              state: "Persistent Notification"
+
+          sequence:
+            - action: persistent_notification.create
+              data:
+                title: "{{ title }}"
+                message: "{{ message }}"
+
+      #########################################################################
+      # Fallback for an unknown notification method
+      #########################################################################
+
+      default:
+        - action: persistent_notification.create
+          data:
+            notification_id: itme_energikompas_notification_method_error
+            title: "ITME EnergiKompas – Ukendt notifikationstype"
+            message: >-
+              ITME EnergiKompas kunne ikke sende notifikationen "{{ title }}".
+
+              Den valgte notifikationstype er:
+
+              {{ states('input_select.itme_energikompas_notification_method') }}
+
+              Vælg enten:
+              - Notify Service
+              - Persistent Notification

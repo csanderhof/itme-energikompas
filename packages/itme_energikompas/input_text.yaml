@@ -1,0 +1,100 @@
+###############################################################################
+# ITME EnergiKompas
+# File: input_text.yaml
+# Purpose: Text-based configuration helpers
+# Version: 1.0.0
+###############################################################################
+
+itme_energikompas_notification_service:
+  name: Notify-tjeneste
+  icon: mdi:cellphone-message
+  min: 1
+  max: 100
+  mode: text
+
+###############################################################################
+# ITME EnergiKompas – EV Entity Mapping
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Stores the Home Assistant entity IDs selected as data sources for the
+#   normalized ITME EnergiKompas EV entities.
+#
+#   The mappings allow the EV dashboard and automations to remain independent
+#   of the specific vehicle or charger integration.
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Added configurable mappings for charging power, connection state
+#           and battery state of charge.
+# They are created under input_numbers
+###############################################################################
+
+itme_energikompas_ev_ladeeffekt_kilde:
+  name: EV-kilde – ladeeffekt
+  icon: mdi:ev-station
+  max: 255
+
+itme_energikompas_ev_tilsluttet_kilde:
+  name: EV-kilde – tilsluttet
+  icon: mdi:power-plug
+  max: 255
+
+itme_energikompas_ev_batteriniveau_kilde:
+  name: EV-kilde – batteriniveau
+  icon: mdi:battery
+  max: 255
+
+  ###############################################################################
+# ITME EnergiKompas – Daily Energy Source
+# Version: 1.0.0
+#
+# Leave empty to use automatic source detection.
+###############################################################################
+
+itme_energikompas_daily_energy_source:
+  name: Kilde til dagens energiforbrug
+  icon: mdi:meter-electric-outline
+
+  max: 255
+
+
+###############################################################################
+# ITME EnergiKompas – Intelligent EV Notification State
+# Notification Engine v1.23.0 Stable
+###############################################################################
+
+itme_energikompas_ev_intelligent_notification_last_id:
+  name: Seneste intelligente EV-hændelse
+  icon: mdi:message-check-outline
+
+  max: 255
+
+itme_energikompas_ev_intelligent_notification_last_plan_start:
+  name: Senest notificerede EV-planstart
+  icon: mdi:clock-check-outline
+
+  max: 255
+
+###############################################################################
+# Nord Pool Configuration
+###############################################################################
+
+itme_energikompas_nordpool_config_entry:
+  name: Nord Pool Config Entry
+  icon: mdi:identifier
+  max: 64
+  mode: text
+
+itme_energikompas_nordpool_current_price_source:
+  name: Nord Pool Current Price Source
+  icon: mdi:currency-usd
+  max: 255
+  mode: text
+
+itme_energikompas_nordpool_tomorrow_available_source:
+  name: Nord Pool Tomorrow Available Source
+  icon: mdi:calendar-check
+  max: 255
+  mode: text

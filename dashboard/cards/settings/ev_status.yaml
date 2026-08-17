@@ -1,0 +1,55 @@
+###############################################################################
+# ITME EnergiKompas – EV Status
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Displays live EV information next to the related configuration modules.
+#
+#   The entities are read-only status values and are not user settings.
+#
+# Data Sources:
+#   binary_sensor.itme_energikompas_ev_tilsluttet
+#   sensor.itme_energikompas_ev_batteriniveau
+#   sensor.itme_energikompas_ev_ladeeffekt
+#
+# Dependencies:
+#   Home Assistant Entities Card
+#
+# Used By:
+#   dashboard/views/06_settings.yaml
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial EV status module.
+###############################################################################
+
+type: entities
+title: EV-status
+show_header_toggle: false
+
+entities:
+
+  #############################################################################
+  # Vehicle Connection State
+  #############################################################################
+
+  - entity: binary_sensor.itme_energikompas_ev_tilsluttet
+    name: Bil tilsluttet
+    icon: mdi:ev-plug-type2
+
+  #############################################################################
+  # Battery State of Charge
+  #############################################################################
+
+  - entity: sensor.itme_energikompas_ev_batteriniveau
+    name: Batteriniveau
+    icon: mdi:battery
+
+  #############################################################################
+  # Current Charging Power
+  #############################################################################
+
+  - entity: sensor.itme_energikompas_ev_ladeeffekt
+    name: Ladeeffekt
+    icon: mdi:ev-station

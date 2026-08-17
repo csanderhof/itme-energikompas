@@ -1,0 +1,36 @@
+# =============================================================================
+# ITME EnergiKompas – EV Notification Categories
+# Version: 1.1.0
+# =============================================================================
+
+type: entities
+title: EV-notifikationer
+show_header_toggle: false
+entities:
+  - entity: input_boolean.itme_energikompas_notification_cheapest_charge
+    name: Billigste ladetid
+    icon: mdi:ev-station
+
+  - entity: input_boolean.itme_energikompas_notify_n1001_ladeplan_beregnet
+    name: Ladeplan beregnet
+    icon: mdi:calendar-check
+
+  - entity: input_boolean.itme_energikompas_notify_n1002_opladning_start
+    name: Opladning bør starte
+    icon: mdi:play-circle-outline
+
+  - entity: input_boolean.itme_energikompas_notify_n1003_opladning_stop
+    name: Opladning bør stoppe
+    icon: mdi:stop-circle-outline
+
+  - entity: input_boolean.itme_energikompas_notify_n1004_deadline_umulig
+    name: Deadline kan ikke nås
+    icon: mdi:clock-alert-outline
+
+  - entity: input_boolean.itme_energikompas_notify_n1005_mangler_morgendagens_priser
+    name: Morgendagens priser mangler
+    icon: mdi:calendar-alert
+
+  - entity: input_boolean.itme_energikompas_notify_n1006_ladeplan_genberegnet
+    name: Ladeplan genberegnet
+    icon: mdi:refresh

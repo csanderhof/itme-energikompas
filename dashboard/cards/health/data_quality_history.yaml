@@ -1,0 +1,11 @@
+###############################################################################
+# ITME EnergiKompas Health – Data Quality History
+# Version: 1.0.0
+###############################################################################
+
+type: history-graph
+title: Datakvalitet – seneste 24 timer
+hours_to_show: 24
+entities:
+  - entity: sensor.itme_energikompas_data_quality_score
+    name: Datakvalitet

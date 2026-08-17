@@ -1,0 +1,55 @@
+###############################################################################
+# ITME EnergiKompas – Git Ignore
+###############################################################################
+
+# Home Assistant secrets / credentials
+secrets.yaml
+*.secret
+*.secrets
+
+# Home Assistant runtime/storage
+.storage/
+.cloud/
+deps/
+tts/
+backups/
+
+# Recorder databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+home-assistant.log*
+OZW_Log.txt
+
+# Backup / temporary files
+*.bak
+*.old
+*.tmp
+*.temp
+*~
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Editors / IDE
+.vscode/
+.idea/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Environment / credential files
+.env
+.env.*
+credentials*
+token*

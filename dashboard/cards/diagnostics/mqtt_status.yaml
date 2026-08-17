@@ -1,0 +1,8 @@
+# ITME EnergiKompas Diagnostics – MQTT Status
+# Version: 1.0.0
+
+type: tile
+entity: binary_sensor.itme_energikompas_online
+name: Saveeye-måler online
+icon: mdi:access-point-network
+vertical: false

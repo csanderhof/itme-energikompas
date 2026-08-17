@@ -1,0 +1,44 @@
+###############################################################################
+# ITME EnergiKompas EV – Battery Status
+# Version: 1.0.1
+###############################################################################
+
+type: vertical-stack
+cards:
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: binary_sensor.itme_energikompas_ev_tilsluttet
+        state: "on"
+    card:
+      type: gauge
+      entity: sensor.itme_energikompas_ev_batteriniveau
+      name: Batteriniveau
+      min: 0
+      max: 100
+      needle: false
+      severity:
+        red: 0
+        yellow: 20
+        green: 50
+
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: binary_sensor.itme_energikompas_ev_tilsluttet
+        state_not: "on"
+    card:
+      !include battery_disconnected.yaml
+
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: binary_sensor.itme_energikompas_ev_tilsluttet
+        state: "on"
+    card:
+      type: history-graph
+      title: Batteriniveau – seneste 24 timer
+      hours_to_show: 24
+      entities:
+        - entity: sensor.itme_energikompas_ev_batteriniveau
+          name: Batteriniveau

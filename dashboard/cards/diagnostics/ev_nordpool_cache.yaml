@@ -1,0 +1,23 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – Nord Pool Cache
+# Version: 1.2.0
+#
+# Purpose:
+#   Shows the number of Nord Pool price periods currently available in
+#   ITME EnergiKompas's internal price caches.
+#
+# Changes:
+#   1.2.0 - Removed hardcoded Nord Pool DK1 availability entity.
+#           Dashboard now depends only on ITME EnergiKompas-owned entities.
+###############################################################################
+
+type: entities
+title: Nord Pool Cache
+show_header_toggle: false
+
+entities:
+  - entity: sensor.itme_energikompas_nordpool_prisdata_i_dag
+    name: Perioder i dag
+
+  - entity: sensor.itme_energikompas_nordpool_prisdata_i_morgen
+    name: Perioder i morgen

@@ -1,0 +1,16 @@
+# =============================================================================
+# ITME EnergiKompas Dashboard Card – Current Power
+# Version: 1.0.0
+#
+# Viser det aktuelle effektforbrug målt af ITME EnergiKompas.
+# =============================================================================
+
+type: tile
+entity: sensor.itme_energikompas_aktuelt_effektforbrug
+name: Aktuelt effektforbrug
+icon: mdi:flash
+vertical: false
+hide_state: false
+
+tap_action:
+  action: more-info

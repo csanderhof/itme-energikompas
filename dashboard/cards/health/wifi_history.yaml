@@ -1,0 +1,11 @@
+###############################################################################
+# ITME EnergiKompas Health – WiFi History
+# Version: 1.0.0
+###############################################################################
+
+type: history-graph
+title: WiFi-signal – seneste 24 timer
+hours_to_show: 24
+entities:
+  - entity: sensor.itme_energikompas_wifi_signal
+    name: WiFi-signal

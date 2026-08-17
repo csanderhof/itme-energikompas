@@ -1,0 +1,142 @@
+###############################################################################
+# ITME EnergiKompas – bilens tilgængelighedsplan
+#
+# Angiver hvilke ugedage der skal indgå i ladeplanlægningen.
+# Flyttes senere til den selvstændige package "Lad bilen billigt".
+###############################################################################
+
+itme_energikompas_plan_mandag_aktiv:
+  name: Mandag aktiv
+  icon: mdi:calendar-check
+
+itme_energikompas_plan_tirsdag_aktiv:
+  name: Tirsdag aktiv
+  icon: mdi:calendar-check
+
+itme_energikompas_plan_onsdag_aktiv:
+  name: Onsdag aktiv
+  icon: mdi:calendar-check
+
+itme_energikompas_plan_torsdag_aktiv:
+  name: Torsdag aktiv
+  icon: mdi:calendar-check
+
+itme_energikompas_plan_fredag_aktiv:
+  name: Fredag aktiv
+  icon: mdi:calendar-check
+
+itme_energikompas_plan_loerdag_aktiv:
+  name: Lørdag aktiv
+  icon: mdi:calendar-check
+
+itme_energikompas_plan_soendag_aktiv:
+  name: Søndag aktiv
+  icon: mdi:calendar-check
+
+
+###############################################################################
+# ITME EnergiKompas
+# Section: Notifications
+# Version: 1.0.0
+###############################################################################
+
+itme_energikompas_notification_enable:
+  name: Aktiver notifikationer
+  icon: mdi:bell
+
+itme_energikompas_notification_daily:
+  name: Daglig rapport
+  icon: mdi:calendar-clock
+
+itme_energikompas_notification_high_usage:
+  name: Højt strømforbrug
+  icon: mdi:flash-alert
+
+itme_energikompas_notification_meter_offline:
+  name: Måler offline
+  icon: mdi:access-point-off
+
+###############################################################################
+# ITME EnergiKompas
+# Section: EV Notifications
+# Version: 1.1.0
+#
+# Purpose:
+#   Controls which EV-related notification events ITME EnergiKompas may send.
+#
+# Delivery:
+#   These helpers select WHAT may be sent.
+#
+#   The shared ITME EnergiKompas notification settings determine HOW messages are sent:
+#
+#   - input_boolean.itme_energikompas_notification_enable
+#   - input_select.itme_energikompas_notification_method
+#   - input_text.itme_energikompas_notification_service
+#   - script.itme_energikompas_send_notification
+#
+# Notification categories:
+#
+#   Billigste ladetid
+#     Existing EV notification that reports when charging is inexpensive
+#     at the current time.
+#
+#   N1001 – Ladeplan beregnet
+#     Generated when Charging Planner creates or changes a valid charging plan.
+#
+#   N1002 – Opladning bør starte
+#     Generated when Charging Decision Engine recommends charging.
+#
+#   N1003 – Opladning bør stoppe
+#     Generated when the planned charging period has ended.
+#
+#   N1004 – Deadline kan ikke nås
+#     Generated when the charging target cannot be completed before deadline.
+#
+#   N1005 – Morgendagens priser mangler
+#     Generated when a complete charging plan requires unavailable prices.
+#
+#   N1006 – Ladeplan genberegnet
+#     Generated when the user manually requests a recalculation.
+#
+# Default policy:
+#   - Operational and warning notifications are enabled by default.
+#   - Informational notifications N1001 and N1006 are disabled by default.
+#
+# Change History:
+#   1.0.0 - Added selectable EV notifications N1001–N1006.
+#   1.1.0 - Added Billigste ladetid and documented shared delivery architecture.
+###############################################################################
+
+itme_energikompas_notification_cheapest_charge:
+  name: Billigste ladetid
+  icon: mdi:ev-station
+
+
+itme_energikompas_notify_n1001_ladeplan_beregnet:
+  name: Ladeplan beregnet
+  icon: mdi:calendar-check
+
+
+itme_energikompas_notify_n1002_opladning_start:
+  name: Opladning bør starte
+  icon: mdi:play-circle-outline
+
+
+itme_energikompas_notify_n1003_opladning_stop:
+  name: Opladning bør stoppe
+  icon: mdi:stop-circle-outline
+
+
+itme_energikompas_notify_n1004_deadline_umulig:
+  name: Deadline kan ikke nås
+  icon: mdi:clock-alert-outline
+
+
+itme_energikompas_notify_n1005_mangler_morgendagens_priser:
+  name: Morgendagens priser mangler
+  icon: mdi:calendar-alert
+
+
+itme_energikompas_notify_n1006_ladeplan_genberegnet:
+  name: Ladeplan genberegnet
+  icon: mdi:refresh

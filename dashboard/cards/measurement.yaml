@@ -1,0 +1,16 @@
+# =============================================================================
+# ITME EnergiKompas Dashboard Card – Last Measurement
+# Version: 1.0.0
+#
+# Viser tidspunktet for den senest modtagne MQTT-måling.
+# =============================================================================
+
+type: tile
+entity: sensor.itme_energikompas_last_measurement
+name: Seneste måling
+icon: mdi:clock-outline
+vertical: false
+hide_state: false
+
+tap_action:
+  action: more-info

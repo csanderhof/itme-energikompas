@@ -1,0 +1,43 @@
+###############################################################################
+# ITME EnergiKompas – Notification Settings Container
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Groups shared delivery settings, general ITME EnergiKompas notification categories
+#   and EV-specific notification categories in one modular Settings card.
+#
+# Dependencies:
+#   notification_delivery.yaml
+#   notification_general.yaml
+#   notification_ev.yaml
+#
+# Used By:
+#   dashboard/views/06_Settings.yaml
+#
+# Version:
+#   2.0.0
+#
+# Change History:
+#   1.0.0 - Initial combined notification card.
+#   2.0.0 - Refactored into shared delivery, general and EV subcards.
+###############################################################################
+
+type: vertical-stack
+
+cards:
+  - type: heading
+    heading: Notifikationsopsætning
+    icon: mdi:bell-cog-outline
+
+  - !include ./notification_delivery.yaml
+
+  - type: heading
+    heading: ITME EnergiKompas-notifikationer
+    icon: mdi:bell-outline
+
+  - !include ./notification_general.yaml
+
+  - type: heading
+    heading: EV-notifikationer
+    icon: mdi:car-electric
+
+  - !include ./notification_ev.yaml

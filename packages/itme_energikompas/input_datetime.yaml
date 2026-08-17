@@ -1,0 +1,196 @@
+###############################################################################
+# ITME EnergiKompas – bilens ugentlige tilgængelighedsplan
+#
+# For hver ugedag angives:
+# - Fra: tidspunktet hvor bilen forventes at stå ved laderen
+# - Til: tidspunktet hvor bilen ikke længere er tilgængelig
+# - Ladet senest: tidspunktet hvor opladningen skal være afsluttet
+#
+# Hvis "til" eller "ladet senest" er tidligere end "fra", fortolkes
+# tidspunktet som liggende den efterfølgende kalenderdag.
+#
+# Disse hjælpere flyttes senere til package-projektet "Lad bilen billigt".
+###############################################################################
+
+# ---------------------------------------------------------------------------
+# Mandag
+# ---------------------------------------------------------------------------
+
+itme_energikompas_plan_mandag_fra:
+  name: Mandag – tilgængelig fra
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_mandag_til:
+  name: Mandag – tilgængelig til
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_mandag_ladet_senest:
+  name: Mandag – ladet senest
+  icon: mdi:battery-clock
+  has_date: false
+  has_time: true
+
+
+# ---------------------------------------------------------------------------
+# Tirsdag
+# ---------------------------------------------------------------------------
+
+itme_energikompas_plan_tirsdag_fra:
+  name: Tirsdag – tilgængelig fra
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_tirsdag_til:
+  name: Tirsdag – tilgængelig til
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_tirsdag_ladet_senest:
+  name: Tirsdag – ladet senest
+  icon: mdi:battery-clock
+  has_date: false
+  has_time: true
+
+
+# ---------------------------------------------------------------------------
+# Onsdag
+# ---------------------------------------------------------------------------
+
+itme_energikompas_plan_onsdag_fra:
+  name: Onsdag – tilgængelig fra
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_onsdag_til:
+  name: Onsdag – tilgængelig til
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_onsdag_ladet_senest:
+  name: Onsdag – ladet senest
+  icon: mdi:battery-clock
+  has_date: false
+  has_time: true
+
+# ---------------------------------------------------------------------------
+# Torsdag
+# ---------------------------------------------------------------------------
+
+itme_energikompas_plan_torsdag_fra:
+  name: Torsdag – tilgængelig fra
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_torsdag_til:
+  name: Torsdag – tilgængelig til
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_torsdag_ladet_senest:
+  name: Torsdag – ladet senest
+  icon: mdi:battery-clock
+  has_date: false
+  has_time: true
+
+
+# ---------------------------------------------------------------------------
+# Fredag
+# ---------------------------------------------------------------------------
+
+itme_energikompas_plan_fredag_fra:
+  name: Fredag – tilgængelig fra
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+itme_energikompas_plan_fredag_til:
+  name: Fredag – tilgængelig til
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_fredag_ladet_senest:
+  name: Fredag – ladet senest
+  icon: mdi:battery-clock
+  has_date: false
+  has_time: true
+
+
+# ---------------------------------------------------------------------------
+# Lørdag
+# ---------------------------------------------------------------------------
+
+itme_energikompas_plan_loerdag_fra:
+  name: Lørdag – tilgængelig fra
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_loerdag_til:
+  name: Lørdag – tilgængelig til
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_loerdag_ladet_senest:
+  name: Lørdag – ladet senest
+  icon: mdi:battery-clock
+  has_date: false
+  has_time: true
+
+
+# ---------------------------------------------------------------------------
+# Søndag
+# ---------------------------------------------------------------------------
+
+itme_energikompas_plan_soendag_fra:
+  name: Søndag – tilgængelig fra
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_soendag_til:
+  name: Søndag – tilgængelig til
+  icon: mdi:car-clock
+  has_date: false
+  has_time: true
+
+
+itme_energikompas_plan_soendag_ladet_senest:
+  name: Søndag – ladet senest
+  icon: mdi:battery-clock
+  has_date: false
+  has_time: true
+
+  ###############################################################################
+# ITME EnergiKompas – Daily Energy Summary Time
+# Version: 1.0.0
+###############################################################################
+
+itme_energikompas_daily_energy_summary_time:
+  name: Tidspunkt for daglig energioversigt
+  icon: mdi:clock-outline
+  has_date: false
+  has_time: true

@@ -1,0 +1,170 @@
+itme_energikompas_startmaalerstand:
+  name: ITME EnergiKompas Startmålerstand
+  min: 0
+  max: 999999
+  step: 0.001
+  mode: box
+  unit_of_measurement: "kWh"
+  icon: mdi:meter-electric
+
+itme_energikompas_fysisk_maaleraflaesning:
+  name: ITME EnergiKompas Fysisk Måleraflæsning
+  min: 0
+  max: 999999
+  step: 0.001
+  mode: box
+  unit_of_measurement: "kWh"
+  icon: mdi:counter
+
+itme_energikompas_nettarif_lavlast:
+  name: ITME EnergiKompas Nettarif Lavlast
+  min: 0
+  max: 1
+  step: 0.0001
+  mode: box
+  unit_of_measurement: "kr/kWh"
+  icon: mdi:transmission-tower
+
+itme_energikompas_nettarif_sommer_hojlast:
+  name: ITME EnergiKompas Nettarif Sommer Højlast
+  min: 0
+  max: 5
+  step: 0.0001
+  mode: box
+  unit_of_measurement: "kr/kWh"
+  icon: mdi:transmission-tower
+
+itme_energikompas_nettarif_sommer_spidslast:
+  name: ITME EnergiKompas Nettarif Sommer Spidslast
+  min: 0
+  max: 5
+  step: 0.0001
+  mode: box
+  unit_of_measurement: "kr/kWh"
+  icon: mdi:transmission-tower
+
+itme_energikompas_nettarif_vinter_hojlast:
+  name: ITME EnergiKompas Nettarif Vinter Højlast
+  min: 0
+  max: 5
+  step: 0.0001
+  mode: box
+  unit_of_measurement: "kr/kWh"
+  icon: mdi:transmission-tower
+
+itme_energikompas_nettarif_vinter_spidslast:
+  name: ITME EnergiKompas Nettarif Vinter Spidslast
+  min: 0
+  max: 5
+  step: 0.0001
+  mode: box
+  unit_of_measurement: "kr/kWh"
+  icon: mdi:transmission-tower
+
+itme_energikompas_energiselskab_tillaeg:
+  name: ITME EnergiKompas Energiselskabets tillæg
+  min: 0
+  max: 2
+  step: 0.0001
+  mode: box
+  unit_of_measurement: "kr/kWh"
+  icon: mdi:store-outline
+
+itme_energikompas_energinet_tarif:
+  name: ITME EnergiKompas Energinet-tarif
+  min: 0
+  max: 2
+  step: 0.0001
+  mode: box
+  unit_of_measurement: "kr/kWh"
+  icon: mdi:transmission-tower-export
+
+itme_energikompas_elafgift:
+  name: ITME EnergiKompas Elafgift
+  min: 0
+  max: 2
+  step: 0.0001
+  mode: box
+  unit_of_measurement: "kr/kWh"
+  icon: mdi:bank-outline
+
+  ###############################################################################
+# Elbil – nødvendige værdier til ITME EnergiKompas-ladeanbefaling
+#
+# Disse hjælpere anvendes foreløbigt af ITME EnergiKompas.
+# De er planlagt flyttet til projektet "Lad bilen billigt".
+###############################################################################
+
+itme_energikompas_ev_batterikapacitet:
+  name: Elbilens batterikapacitet
+  icon: mdi:car-battery
+  min: 1
+  max: 200
+  step: 1
+
+  unit_of_measurement: kWh
+  mode: box
+
+
+itme_energikompas_ev_ladeeffekt:
+  name: Elbilens maksimale AC-ladeeffekt
+  icon: mdi:ev-station
+  min: 1
+  max: 22
+  step: 0.1
+
+  unit_of_measurement: kW
+  mode: box
+
+###############################################################################
+# ITME EnergiKompas – EV Required Charge Percentage
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Defines how many percentage points of the configured EV battery capacity
+#   ITME EnergiKompas shall add during the next planned charging session.
+#
+# Behaviour:
+#   A value of 0 percent means that no automatic charging is required.
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial percentage-based charging requirement.
+###############################################################################
+
+itme_energikompas_ev_oplad_med:
+  name: ITME EnergiKompas EV oplad med
+  icon: mdi:battery-plus
+  min: 0
+  max: 100
+  step: 5
+  unit_of_measurement: "%"
+  mode: box
+
+###############################################################################
+# ITME EnergiKompas – EV Charging Efficiency
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Defines the estimated percentage of energy drawn from the electrical grid
+#   that is stored in the EV battery.
+#
+# Behaviour:
+#   The value is used by the EV Calculation Engine when converting required
+#   battery energy to required grid energy.
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial EV charging-efficiency configuration.
+###############################################################################
+
+itme_energikompas_ev_ladeeffektivitet:
+  name: ITME EnergiKompas EV ladeeffektivitet
+  icon: mdi:battery-charging
+  min: 70
+  max: 100
+  step: 1
+  unit_of_measurement: "%"
+  mode: box

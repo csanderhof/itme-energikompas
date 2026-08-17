@@ -1,0 +1,8 @@
+# ITME EnergiKompas Diagnostics – MQTT Power
+# Version: 1.0.0
+
+type: tile
+entity: sensor.itme_energikompas_aktuelt_effektforbrug
+name: Aktuelt effektforbrug
+icon: mdi:flash
+vertical: false

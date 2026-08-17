@@ -1,0 +1,56 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – Planner Diagnostics
+# Version: 2.0.4
+#
+# Note:
+#   Charging Planner diagnostics are stored in the developer_diagnostics
+#   attribute as a dictionary. This card reads that nested structure directly.
+###############################################################################
+
+type: markdown
+content: >-
+  {% set lifecycle = states('sensor.itme_energikompas_ev_plan_lifecycle') %}
+  {% set entity = 'sensor.itme_energikompas_ev_planlagt_ladestart' %}
+  {% set diag = state_attr(entity, 'developer_diagnostics') or {} %}
+  {% set status =
+    state_attr(entity, 'status')
+    or states('sensor.itme_energikompas_ev_planstatus')
+  %}
+
+  **Planner-status:**  
+  {% if lifecycle == 'ACTIVE' %}
+  Aktiv ladeplan fastholdes til planlagt sluttid
+  {% elif lifecycle == 'COMPLETED' %}
+  Afventer næste gyldige ladeplan
+  {% else %}
+  {{ status }}
+  {% endif %}
+
+  **Prisperioder:**  
+  I dag: {{ diag.get('today_period_count', 0) }}  
+  I morgen: {{ diag.get('tomorrow_period_count', 0) }}  
+  I vinduet: {{ diag.get('window_period_count', 0) }}
+
+  **Optimering:**  
+  Kandidater: {{ diag.get('candidate_count', 0) }}  
+  Evalueret: {{ diag.get('evaluated_windows', 0) }}  
+  Komplette: {{ diag.get('complete_windows', 0) }}
+
+  **Eksakt ladebehov:**  
+  {{ diag.get('required_minutes_exact', 0) | float(0) | round(3) }} minutter
+
+  **Ladeomkostning:**  
+  {% if lifecycle == 'ACTIVE' %}
+  {{ state_attr(
+       'sensor.itme_energikompas_ev_plan_lifecycle',
+       'active_plan_cost_dkk'
+     ) | float(0) | round(2) }} kr.
+  {% elif lifecycle == 'COMPLETED' %}
+  {{ state_attr(
+       'sensor.itme_energikompas_ev_plan_lifecycle',
+       'completed_plan_cost_dkk'
+     ) | float(0) | round(2) }} kr.
+  {% else %}
+  {{ states('sensor.itme_energikompas_ev_estimeret_ladepris')
+     | float(0) | round(2) }} kr.
+  {% endif %}

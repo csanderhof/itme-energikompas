@@ -1,0 +1,10 @@
+###############################################################################
+# ITME EnergiKompas EV – Battery Disconnected
+# Version: 1.0.0
+###############################################################################
+
+type: markdown
+content: |
+  ## Batteriniveau
+
+  **Ingen bil tilsluttet**

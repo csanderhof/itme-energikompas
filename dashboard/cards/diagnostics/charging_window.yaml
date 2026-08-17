@@ -1,0 +1,76 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – Charging Window Engine
+# ITME EnergiKompas Dashboard UX v2.0 Stable
+# Version: 1.2.0
+#
+# Displays exact local date/time together with relative time.
+###############################################################################
+
+type: markdown
+title: Charging Window Engine
+content: >-
+  {% set start = states('sensor.itme_energikompas_ev_planlagt_ladestart') %}
+  {% set end = states('sensor.itme_energikompas_ev_planlagt_ladeslut') %}
+  {% set deadline = states('sensor.itme_energikompas_ev_ladefrist') %}
+
+  **Plan gyldig:**  
+  {% if is_state('binary_sensor.itme_energikompas_ev_ladeplan_gyldig', 'on') %}
+  Ja
+  {% else %}
+  Nej
+  {% endif %}
+
+  **Vindue aktivt:**  
+  {% if is_state('binary_sensor.itme_energikompas_ev_ladevindue_aktiv', 'on') %}
+  Ja
+  {% else %}
+  Nej
+  {% endif %}
+
+  **Planlagt start:**  
+  {% if start not in ['unknown', 'unavailable', 'none', ''] %}
+  {% set dt = as_local(as_datetime(start)) %}
+  {% set minutes = ((as_timestamp(dt) - as_timestamp(now())) / 60) | round(0) | int %}
+  {{ dt.strftime('%d-%m-%Y %H:%M') }}
+  {% if minutes > 0 %}
+  _(om {% if minutes >= 60 %}{{ (minutes / 60) | int }} timer og {{ minutes % 60 }} minutter{% else %}{{ minutes }} minutter{% endif %})_
+  {% elif minutes > -2 %}
+  _(nu)_
+  {% else %}
+  _(for {% set ago = minutes | abs %}{% if ago >= 60 %}{{ (ago / 60) | int }} timer og {{ ago % 60 }} minutter{% else %}{{ ago }} minutter{% endif %} siden)_
+  {% endif %}
+  {% else %}
+  Ukendt
+  {% endif %}
+
+  **Planlagt slut:**  
+  {% if end not in ['unknown', 'unavailable', 'none', ''] %}
+  {% set dt = as_local(as_datetime(end)) %}
+  {% set minutes = ((as_timestamp(dt) - as_timestamp(now())) / 60) | round(0) | int %}
+  {{ dt.strftime('%d-%m-%Y %H:%M') }}
+  {% if minutes > 0 %}
+  _(om {% if minutes >= 60 %}{{ (minutes / 60) | int }} timer og {{ minutes % 60 }} minutter{% else %}{{ minutes }} minutter{% endif %})_
+  {% elif minutes > -2 %}
+  _(nu)_
+  {% else %}
+  _(for {% set ago = minutes | abs %}{% if ago >= 60 %}{{ (ago / 60) | int }} timer og {{ ago % 60 }} minutter{% else %}{{ ago }} minutter{% endif %} siden)_
+  {% endif %}
+  {% else %}
+  Ukendt
+  {% endif %}
+
+  **Deadline:**  
+  {% if deadline not in ['unknown', 'unavailable', 'none', ''] %}
+  {% set dt = as_local(as_datetime(deadline)) %}
+  {% set minutes = ((as_timestamp(dt) - as_timestamp(now())) / 60) | round(0) | int %}
+  {{ dt.strftime('%d-%m-%Y %H:%M') }}
+  {% if minutes > 0 %}
+  _(om {% if minutes >= 60 %}{{ (minutes / 60) | int }} timer og {{ minutes % 60 }} minutter{% else %}{{ minutes }} minutter{% endif %})_
+  {% elif minutes > -2 %}
+  _(nu)_
+  {% else %}
+  _(for {% set ago = minutes | abs %}{% if ago >= 60 %}{{ (ago / 60) | int }} timer og {{ ago % 60 }} minutter{% else %}{{ ago }} minutter{% endif %} siden)_
+  {% endif %}
+  {% else %}
+  Ukendt
+  {% endif %}

@@ -1,0 +1,44 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – Notification Engine
+# Version: 2.0.0
+#
+# Purpose:
+#   Combines latest-event and delivery information in one card.
+###############################################################################
+
+type: markdown
+content: >-
+  {% set event = 'sensor.itme_energikompas_ev_last_notification' %}
+  {% set occurred = state_attr(event, 'udloest') %}
+  {% set enabled = state_attr(event, 'aktiveret_i_indstillinger') %}
+
+  **Hændelseskode:** {{ states(event) }}
+
+  **Titel:**  
+  {{ state_attr(event, 'titel') or 'Ingen hændelse' }}
+
+  **Besked:**  
+  {{ state_attr(event, 'besked') or 'Ingen besked' }}
+
+  **Leveringsstatus:**  
+  {{ states('sensor.itme_energikompas_ev_notification_status') }}
+
+  **Afventer levering:**  
+  {% if is_state('binary_sensor.itme_energikompas_ev_notification_pending', 'on') %}
+  Ja
+  {% else %}
+  Nej
+  {% endif %}
+
+  **Aktiveret for hændelsen:**  
+  {% if enabled %}Ja{% else %}Nej{% endif %}
+
+  **Udløst:**  
+  {% if occurred not in [none, '', 'unknown', 'unavailable'] %}
+  {{ as_local(as_datetime(occurred)).strftime('%d-%m-%Y %H:%M:%S') }}
+  {% else %}
+  Ukendt
+  {% endif %}
+
+  **Begrundelse:**  
+  {{ states('sensor.itme_energikompas_ev_notification_reason') }}

@@ -1,0 +1,74 @@
+###############################################################################
+# ITME EnergiKompas – System Information
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Provides a compact operational overview of the ITME EnergiKompas installation from
+#   the settings dashboard.
+#
+#   This module contains read-only system information. Configuration and
+#   detailed historical diagnostics remain in their dedicated dashboard views.
+#
+# Data Sources:
+#   binary_sensor.itme_energikompas_online
+#   sensor.itme_energikompas_last_measurement
+#   sensor.itme_energikompas_health_score
+#   sensor.itme_energikompas_communication_score
+#   sensor.itme_energikompas_data_quality_score
+#   sensor.itme_energikompas_wifi_signal
+#
+# Dependencies:
+#   Home Assistant Entities Card
+#
+# Used By:
+#   dashboard/views/06_settings.yaml
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial system-information module.
+###############################################################################
+
+type: entities
+title: Systeminformation
+show_header_toggle: false
+
+entities:
+
+  #############################################################################
+  # Connection Status
+  #############################################################################
+
+  - type: section
+    label: Forbindelse
+
+  - entity: binary_sensor.itme_energikompas_online
+    name: ITME EnergiKompas-forbindelse
+    icon: mdi:lan-connect
+
+  - entity: sensor.itme_energikompas_last_measurement
+    name: Seneste måling
+    icon: mdi:clock-outline
+
+  - entity: sensor.itme_energikompas_wifi_signal
+    name: WiFi-signal
+    icon: mdi:wifi
+
+  #############################################################################
+  # System Health
+  #############################################################################
+
+  - type: section
+    label: System Health
+
+  - entity: sensor.itme_energikompas_health_score
+    name: Samlet Health Score
+    icon: mdi:heart-pulse
+
+  - entity: sensor.itme_energikompas_communication_score
+    name: Kommunikation
+    icon: mdi:access-point-network
+
+  - entity: sensor.itme_energikompas_data_quality_score
+    name: Datakvalitet
+    icon: mdi:database-check

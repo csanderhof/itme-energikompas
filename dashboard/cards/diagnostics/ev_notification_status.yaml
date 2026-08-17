@@ -1,0 +1,24 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – Latest EV Notification Event
+# Version: 1.1.0
+###############################################################################
+
+type: entities
+title: Seneste notifikationshændelse
+show_header_toggle: false
+entities:
+  - entity: sensor.itme_energikompas_ev_notification_status
+    name: Leveringsstatus
+    icon: mdi:bell-check-outline
+
+  - entity: binary_sensor.itme_energikompas_ev_notification_pending
+    name: Afventer levering
+    icon: mdi:bell-badge-outline
+
+  - entity: sensor.itme_energikompas_ev_last_notification
+    name: Hændelseskode
+    icon: mdi:identifier
+
+  - entity: sensor.itme_energikompas_ev_notification_reason
+    name: Begrundelse
+    icon: mdi:information-outline

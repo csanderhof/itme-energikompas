@@ -1,0 +1,91 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – Charging Planner
+# Version: 1.1.0
+###############################################################################
+
+type: markdown
+title: Charging Planner Diagnostics
+content: >-
+  {% set lifecycle = states('sensor.itme_energikompas_ev_plan_lifecycle') %}
+  {% set status =
+    state_attr('sensor.itme_energikompas_ev_planlagt_ladestart', 'status')
+    or states('sensor.itme_energikompas_ev_planstatus')
+  %}
+
+  **Planner-status:**  
+  {% if lifecycle == 'ACTIVE' %}
+  Aktiv ladeplan fastholdes til planlagt sluttid
+  {% elif lifecycle == 'COMPLETED' %}
+  Afventer næste gyldige ladeplan
+  {% else %}
+  {{ status }}
+  {% endif %}
+
+  {% if lifecycle not in ['ACTIVE', 'COMPLETED'] %}
+  **Prisperioder:**  
+  I dag:
+  {{ state_attr(
+       'sensor.itme_energikompas_ev_planlagt_ladestart',
+       'antal_prisintervaller_i_dag'
+     )
+     or state_attr(
+       'sensor.itme_energikompas_ev_planlagt_ladestart',
+       'today_period_count'
+     )
+     or 0 }}
+  · I morgen:
+  {{ state_attr(
+       'sensor.itme_energikompas_ev_planlagt_ladestart',
+       'antal_prisintervaller_i_morgen'
+     )
+     or state_attr(
+       'sensor.itme_energikompas_ev_planlagt_ladestart',
+       'tomorrow_period_count'
+     )
+     or 0 }}
+  · I vinduet:
+  {{ state_attr(
+       'sensor.itme_energikompas_ev_planlagt_ladestart',
+       'antal_tilgængelige_prisintervaller'
+     )
+     or state_attr(
+       'sensor.itme_energikompas_ev_planlagt_ladestart',
+       'window_period_count'
+     )
+     or 0 }}
+
+  **Optimering:**  
+  Kandidater:
+  {{ state_attr(
+       'sensor.itme_energikompas_ev_planlagt_ladestart',
+       'candidate_count'
+     ) or 0 }}
+  · Evalueret:
+  {{ state_attr(
+       'sensor.itme_energikompas_ev_planlagt_ladestart',
+       'evaluated_windows'
+     ) or 0 }}
+  · Komplette:
+  {{ state_attr(
+       'sensor.itme_energikompas_ev_planlagt_ladestart',
+       'complete_windows'
+     ) or 0 }}
+  {% endif %}
+
+  **Eksakt ladebehov:**  
+  {{ (
+       state_attr(
+         'sensor.itme_energikompas_ev_planlagt_ladestart',
+         'required_seconds_exact'
+       ) | float(0) / 60
+     ) | round(3) }} minutter
+
+  **Morgendagens cache:**  
+  {% set tomorrow_periods =
+    states('sensor.itme_energikompas_nordpool_prisdata_i_morgen') | int(0)
+  %}
+  {% if tomorrow_periods > 0 %}
+  Klar – {{ tomorrow_periods }} perioder
+  {% else %}
+  Ikke tilgængelig
+  {% endif %}

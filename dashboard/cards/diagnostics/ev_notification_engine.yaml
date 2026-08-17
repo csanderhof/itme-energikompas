@@ -1,0 +1,40 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – EV Notification Details
+# Version: 1.1.0
+###############################################################################
+
+type: markdown
+title: Notifikationsdetaljer
+content: >-
+  {% set code = states('sensor.itme_energikompas_ev_last_notification') %}
+  {% set title =
+    state_attr('sensor.itme_energikompas_ev_last_notification', 'titel')
+  %}
+  {% set message =
+    state_attr('sensor.itme_energikompas_ev_last_notification', 'besked')
+  %}
+  {% set enabled =
+    state_attr(
+      'sensor.itme_energikompas_ev_last_notification',
+      'aktiveret_i_indstillinger'
+    )
+  %}
+  {% set occurred =
+    state_attr('sensor.itme_energikompas_ev_last_notification', 'udloest')
+  %}
+
+  **Kode:** {{ code }}
+
+  **Titel:** {{ title or 'Ingen hændelse' }}
+
+  **Besked:** {{ message or 'Ingen besked' }}
+
+  **Aktiveret for hændelsen:**  
+  {% if enabled %}Ja{% else %}Nej{% endif %}
+
+  **Udløst:**  
+  {% if occurred not in [none, 'unknown', 'unavailable', ''] %}
+  {{ as_local(as_datetime(occurred)).strftime('%d-%m-%Y %H:%M:%S') }}
+  {% else %}
+  Ingen hændelse registreret
+  {% endif %}

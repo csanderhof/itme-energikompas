@@ -1,0 +1,88 @@
+###############################################################################
+# ITME EnergiKompas Dashboard – Diagnostics UX v2.0.9
+# Version: 2.0.9
+#
+# Desktop-first layout:
+#   Two persistent columns. Each column owns its own vertically stacked cards,
+#   preventing short cards in one column from creating large empty row gaps.
+#
+# Left column:
+#   Charging Engines
+#   Notification Engine
+#   Data Sources
+#
+# Right column:
+#   Charging Decision
+#   Plan Lifecycle
+#   Planner Diagnostics
+###############################################################################
+
+title: Diagnostics
+path: diagnostics
+icon: mdi:stethoscope
+
+type: sections
+max_columns: 2
+
+sections:
+  ###########################################################################
+  # Left desktop column
+  ###########################################################################
+  - type: grid
+    cards:
+      - type: heading
+        heading: Charging Engines
+        icon: mdi:engine-outline
+
+      - !include ../cards/diagnostics/charging_calculation.yaml
+      - !include ../cards/diagnostics/charging_window.yaml
+
+      - type: heading
+        heading: Notification Engine
+        icon: mdi:bell-cog-outline
+
+      - !include ../cards/diagnostics/notification_engine.yaml
+
+      - type: heading
+        heading: Data Sources
+        icon: mdi:database-check-outline
+
+      - !include ../cards/diagnostics/data_sources.yaml
+
+
+  ###########################################################################
+  # Right desktop column
+  ###########################################################################
+  - type: grid
+    cards:
+      - type: heading
+        heading: Charging Decision
+        icon: mdi:state-machine
+
+      - !include ../cards/diagnostics/charging_decision.yaml
+
+      - type: heading
+        heading: Plan Lifecycle
+        icon: mdi:timeline-check-outline
+
+      - type: vertical-stack
+        cards:
+          - !include ../cards/diagnostics/plan_lifecycle.yaml
+
+          - type: tile
+            entity: input_button.itme_energikompas_ev_genberegn_ladeplan
+            name: Genberegn ladeplan
+            icon: mdi:refresh
+            vertical: false
+            hide_state: true
+            tap_action:
+              action: perform-action
+              perform_action: input_button.press
+              target:
+                entity_id: input_button.itme_energikompas_ev_genberegn_ladeplan
+
+      - type: heading
+        heading: Planner Diagnostics
+        icon: mdi:chart-timeline-variant
+
+      - !include ../cards/diagnostics/planner_diagnostics.yaml

@@ -1,0 +1,16 @@
+# =============================================================================
+# ITME EnergiKompas Dashboard Card – WiFi
+# Version: 1.0.0
+#
+# Viser Saveeye-målerens aktuelle WiFi-signalstyrke i dBm.
+# =============================================================================
+
+type: tile
+entity: sensor.itme_energikompas_wifi_signal
+name: WiFi-signal
+icon: mdi:wifi
+vertical: false
+hide_state: false
+
+tap_action:
+  action: more-info

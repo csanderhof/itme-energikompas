@@ -1,0 +1,92 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – EV Plan Lifecycle
+# Version: 1.3.0
+###############################################################################
+
+type: markdown
+title: Plan Lifecycle
+content: >-
+  {% set lifecycle = states('sensor.itme_energikompas_ev_plan_lifecycle') %}
+  {% set reason =
+    state_attr('sensor.itme_energikompas_ev_plan_lifecycle', 'lifecycle_reason')
+  %}
+  {% set planner_id = states('sensor.itme_energikompas_ev_plan_id') %}
+  {% set published_id = states('sensor.itme_energikompas_ev_published_plan_id') %}
+  {% set active_start =
+    state_attr('sensor.itme_energikompas_ev_plan_lifecycle', 'active_plan_start')
+  %}
+  {% set active_end =
+    state_attr('sensor.itme_energikompas_ev_plan_lifecycle', 'active_plan_end')
+  %}
+  {% set active_cost =
+    state_attr('sensor.itme_energikompas_ev_plan_lifecycle', 'active_plan_cost_dkk')
+  %}
+  {% set completed_start =
+    state_attr('sensor.itme_energikompas_ev_plan_lifecycle', 'completed_plan_start')
+  %}
+  {% set completed_end =
+    state_attr('sensor.itme_energikompas_ev_plan_lifecycle', 'completed_plan_end')
+  %}
+  {% set completed_cost =
+    state_attr('sensor.itme_energikompas_ev_plan_lifecycle', 'completed_plan_cost_dkk')
+  %}
+
+  **Status:**  
+  {% if lifecycle == 'IDLE' %}
+  Ingen ladeplan
+  {% elif lifecycle == 'PLANNED' %}
+  Ladeplan klar
+  {% elif lifecycle == 'ACTIVE' %}
+  Ladeplan aktiv
+  {% elif lifecycle == 'COMPLETED' %}
+  Ladeplan afsluttet
+  {% else %}
+  {{ lifecycle }}
+  {% endif %}
+
+  **Begrundelse:**  
+  {{ reason or 'Ingen begrundelse tilgængelig' }}
+
+  **Planner-plan:**  
+  {% if planner_id in ['unknown', 'unavailable', 'none', ''] %}
+  Ikke tilgængelig
+  {% else %}
+  Tilgængelig
+  {% endif %}
+
+  **Publiceret plan:**  
+  {% if published_id in ['unknown', 'unavailable', 'none', ''] %}
+  Nej
+  {% else %}
+  Ja
+  {% endif %}
+
+  {% if lifecycle == 'ACTIVE' %}
+  **Start:**  
+  {{ as_local(as_datetime(active_start)).strftime('%d-%m-%Y %H:%M')
+     if active_start not in [none, '', 'unknown', 'unavailable']
+     else 'Ukendt' }}
+
+  **Slut:**  
+  {{ as_local(as_datetime(active_end)).strftime('%d-%m-%Y %H:%M')
+     if active_end not in [none, '', 'unknown', 'unavailable']
+     else 'Ukendt' }}
+
+  **Estimeret pris:**  
+  {{ active_cost | float(0) | round(2) }} kr.
+  {% endif %}
+
+  {% if lifecycle == 'COMPLETED' %}
+  **Afsluttet start:**  
+  {{ as_local(as_datetime(completed_start)).strftime('%d-%m-%Y %H:%M')
+     if completed_start not in [none, '', 'unknown', 'unavailable']
+     else 'Ukendt' }}
+
+  **Afsluttet slut:**  
+  {{ as_local(as_datetime(completed_end)).strftime('%d-%m-%Y %H:%M')
+     if completed_end not in [none, '', 'unknown', 'unavailable']
+     else 'Ukendt' }}
+
+  **Estimeret pris:**  
+  {{ completed_cost | float(0) | round(2) }} kr.
+  {% endif %}

@@ -1,0 +1,14 @@
+# ITME EnergiKompas Diagnostics – Manual Recalculation
+# Version: 1.1.0
+
+type: tile
+entity: input_button.itme_energikompas_ev_genberegn_ladeplan
+name: Genberegn ladeplan
+icon: mdi:refresh
+hide_state: true
+vertical: false
+tap_action:
+  action: perform-action
+  perform_action: input_button.press
+  target:
+    entity_id: input_button.itme_energikompas_ev_genberegn_ladeplan

@@ -1,0 +1,74 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – Charging Decision
+# ITME EnergiKompas Dashboard UX v2.0 Stable
+# Version: 1.1.0
+#
+# Shows the next status change as exact local date/time and relative time.
+###############################################################################
+
+type: vertical-stack
+cards:
+  - type: markdown
+    title: Decision Status
+    content: >-
+      {% set decision = 'sensor.itme_energikompas_ev_beslutning' %}
+      {% set next_change = states('sensor.itme_energikompas_ev_naeste_statusskift') %}
+
+      **Beslutning:**  
+      {{ states(decision) }}
+
+      **Ladning anbefalet:**  
+      {% if is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on') %}
+      Ja
+      {% else %}
+      Nej
+      {% endif %}
+
+      **Næste statusskift:**  
+      {% if next_change not in ['unknown', 'unavailable', 'none', ''] %}
+      {% set dt = as_local(as_datetime(next_change)) %}
+      {% set minutes = ((as_timestamp(dt) - as_timestamp(now())) / 60) | round(0) | int %}
+      {{ dt.strftime('%d-%m-%Y %H:%M') }}
+      {% if minutes > 0 %}
+      _(om {% if minutes >= 60 %}{{ (minutes / 60) | int }} timer og {{ minutes % 60 }} minutter{% else %}{{ minutes }} minutter{% endif %})_
+      {% elif minutes > -2 %}
+      _(nu)_
+      {% else %}
+      _(for {% set ago = minutes | abs %}{% if ago >= 60 %}{{ (ago / 60) | int }} timer og {{ ago % 60 }} minutter{% else %}{{ ago }} minutter{% endif %} siden)_
+      {% endif %}
+      {% else %}
+      Intet planlagt statusskift
+      {% endif %}
+
+  - type: markdown
+    title: Decision Engine
+    content: >-
+      {% set decision = 'sensor.itme_energikompas_ev_beslutning' %}
+
+      **Beslutning:** {{ states(decision) }}
+
+      **Tilstand:**  
+      {{ state_attr(decision, 'tilstand')
+         or state_attr(decision, 'kode')
+         or 'Ukendt' }}
+
+      **Statuskode:**  
+      {{ state_attr(decision, 'statuskode') or 'Ukendt' }}
+
+      **Ladning anbefalet:**  
+      {% if is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on') %}
+      Ja
+      {% else %}
+      Nej
+      {% endif %}
+
+      **Begrundelse:**  
+      {{ state_attr(decision, 'begrundelse') or 'Ingen begrundelse' }}
+
+      **Senest evalueret:**  
+      {% set evaluated = state_attr(decision, 'evalueret') %}
+      {% if evaluated not in [none, '', 'unknown', 'unavailable'] %}
+      {{ as_local(as_datetime(evaluated)).strftime('%d-%m-%Y %H:%M:%S') }}
+      {% else %}
+      Ukendt
+      {% endif %}

@@ -1,0 +1,25 @@
+###############################################################################
+# ITME EnergiKompas
+# Fil: utility_meter.yaml
+# Formål: Energiforbrug pr. dag, uge, måned og år
+###############################################################################
+
+itme_energikompas_energiforbrug_i_dag:
+  source: sensor.itme_energikompas_beregnet_energiforbrug
+  name: ITME EnergiKompas Energiforbrug i dag
+  cycle: daily
+
+itme_energikompas_energiforbrug_denne_uge:
+  source: sensor.itme_energikompas_beregnet_energiforbrug
+  name: ITME EnergiKompas Energiforbrug denne uge
+  cycle: weekly
+
+itme_energikompas_energiforbrug_denne_maned:
+  source: sensor.itme_energikompas_beregnet_energiforbrug
+  name: ITME EnergiKompas Energiforbrug denne måned
+  cycle: monthly
+
+itme_energikompas_energiforbrug_dette_ar:
+  source: sensor.itme_energikompas_beregnet_energiforbrug
+  name: ITME EnergiKompas Energiforbrug dette år
+  cycle: yearly

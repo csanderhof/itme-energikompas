@@ -1,0 +1,29 @@
+itme_energikompas_prisberegningsmodel:
+  name: ITME EnergiKompas Prisberegningsmodel
+  options:
+    - Kvarter
+    - Time
+  icon: mdi:calculator-variant
+
+
+###############################################################################
+# Notification Engine
+###############################################################################
+
+itme_energikompas_notification_method:
+  name: Notifikationstype
+  icon: mdi:message-cog
+  options:
+    - Persistent Notification
+    - Notify Service
+
+###############################################################################
+# Nord Pool Configuration
+###############################################################################
+
+itme_energikompas_nordpool_area:
+  name: Nord Pool Prisområde
+  icon: mdi:map-marker
+  options:
+    - DK1
+    - DK2

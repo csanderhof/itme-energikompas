@@ -1,0 +1,11 @@
+###############################################################################
+# ITME EnergiKompas EV – Charging History
+# Version: 1.0.0
+###############################################################################
+
+type: history-graph
+title: Ladeeffekt – seneste 24 timer
+hours_to_show: 24
+entities:
+  - entity: sensor.itme_energikompas_ev_ladeeffekt
+    name: Ladeeffekt

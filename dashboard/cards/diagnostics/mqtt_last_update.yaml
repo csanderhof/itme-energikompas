@@ -1,0 +1,8 @@
+# ITME EnergiKompas Diagnostics – MQTT Last Update
+# Version: 1.0.0
+
+type: tile
+entity: sensor.itme_energikompas_last_measurement
+name: Seneste måling
+icon: mdi:clock-outline
+vertical: false

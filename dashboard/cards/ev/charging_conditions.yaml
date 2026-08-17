@@ -1,0 +1,44 @@
+###############################################################################
+# ITME EnergiKompas EV – Charging Conditions
+# Version: 1.1.0
+#
+# Purpose:
+#   Shows the current conditions relevant to EV charging.
+#
+# Changes:
+#   1.1.0 - Replaced obsolete load entity.
+#           Removed hardcoded Nord Pool DK1 dependency.
+###############################################################################
+
+type: grid
+columns: 2
+square: false
+
+cards:
+  - type: tile
+    entity: sensor.itme_energikompas_belastning
+    name: Husets belastning
+    icon: mdi:home-lightning-bolt
+    vertical: false
+    hide_state: false
+
+  - type: tile
+    entity: sensor.itme_energikompas_aktuel_elpris
+    name: Aktuel elpris
+    icon: mdi:cash
+    vertical: false
+    hide_state: false
+
+  - type: tile
+    entity: sensor.itme_energikompas_nordpool_prisdata_i_morgen
+    name: Morgendagens prisdata
+    icon: mdi:calendar-arrow-right
+    vertical: false
+    hide_state: false
+
+  - type: tile
+    entity: binary_sensor.itme_energikompas_ev_ladeplan_gyldig
+    name: Ladeplan gyldig
+    icon: mdi:calendar-check
+    vertical: false
+    hide_state: false

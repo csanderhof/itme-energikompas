@@ -1,0 +1,26 @@
+# ITME EnergiKompas Diagnostics – EV Plan Schedule
+# Version: 1.1.0
+
+type: entities
+title: Tidsplan
+show_header_toggle: false
+entities:
+  - entity: sensor.itme_energikompas_ev_ladevindue_start
+    name: Tilgængelig fra
+    format: datetime
+
+  - entity: sensor.itme_energikompas_ev_planlagt_ladestart
+    name: Planlagt start
+    format: datetime
+
+  - entity: sensor.itme_energikompas_ev_planlagt_ladeslut
+    name: Planlagt slut
+    format: datetime
+
+  - entity: sensor.itme_energikompas_ev_ladefrist
+    name: Deadline
+    format: datetime
+
+  - entity: sensor.itme_energikompas_ev_ladevindue_slut
+    name: Tilgængelig til
+    format: datetime

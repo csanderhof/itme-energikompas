@@ -1,0 +1,38 @@
+###############################################################################
+# ITME EnergiKompas – Quick Status
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Presents three high-value operational states without diagnostic detail.
+#
+# Version:
+#   1.1.0
+#
+# Changes:
+#   1.1.0 - Removed hardcoded Nord Pool DK1 dependency and replaced it with
+#           ITME EnergiKompas's internal tomorrow-price data entity.
+###############################################################################
+
+type: grid
+columns: 3
+square: false
+cards:
+  - type: tile
+    entity: sensor.itme_energikompas_ev_planstatus
+    name: Ladeplan
+    icon: mdi:car-clock
+    vertical: true
+    hide_state: false
+
+  - type: tile
+    entity: sensor.itme_energikompas_nordpool_prisdata_i_morgen
+    name: Nord Pool
+    icon: mdi:currency-eur
+    vertical: true
+    hide_state: false
+
+  - type: tile
+    entity: input_boolean.itme_energikompas_notification_enable
+    name: Notifikationer
+    icon: mdi:bell-outline
+    vertical: true
+    hide_state: false

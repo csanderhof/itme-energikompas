@@ -1,0 +1,23 @@
+###############################################################################
+# ITME EnergiKompas EV – Vehicle Profile
+# Version: 1.0.0
+###############################################################################
+
+type: entities
+show_header_toggle: false
+entities:
+  - entity: input_number.itme_energikompas_ev_batterikapacitet
+    name: Batterikapacitet
+    icon: mdi:car-battery
+
+  - entity: input_number.itme_energikompas_ev_ladeeffekt
+    name: Maksimal AC-ladeeffekt
+    icon: mdi:ev-station
+
+  - entity: input_number.itme_energikompas_ev_ladeeffektivitet
+    name: Ladeeffektivitet
+    icon: mdi:percent
+
+  - entity: input_number.itme_energikompas_ev_oplad_med
+    name: Ønsket opladning
+    icon: mdi:battery-plus

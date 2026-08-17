@@ -1,0 +1,58 @@
+###############################################################################
+# ITME EnergiKompas Diagnostics – Data Sources
+# Version: 1.2.0
+#
+# Purpose:
+#   Shows technical ITME EnergiKompas, Nord Pool cache and notification status
+#   using only ITME EnergiKompas entities.
+#
+# Changes:
+#   1.2.0 - Removed hardcoded Nord Pool DK1 dependency.
+#           Removed obsolete notification delivery entity.
+###############################################################################
+
+type: markdown
+content: >-
+  {% set last = states('sensor.itme_energikompas_last_measurement') %}
+  {% set notification = states('sensor.itme_energikompas_ev_last_notification') %}
+  {% set diag =
+    state_attr(
+      'sensor.itme_energikompas_ev_planlagt_ladestart',
+      'developer_diagnostics'
+    ) or {}
+  %}
+
+  **EnergiKompas-datakilde:**  
+  {% if is_state('binary_sensor.itme_energikompas_online', 'on') %}
+  Forbundet
+  {% else %}
+  Ikke forbundet
+  {% endif %}
+
+  **Seneste datapakke:**  
+  {% if last not in ['unknown', 'unavailable', 'none', ''] %}
+  {{ relative_time(as_datetime(last)) }} siden
+  {% else %}
+  Ukendt
+  {% endif %}
+
+  **Nord Pool-perioder:**  
+  I dag: {{ diag.get('today_period_count', 0) }}  
+  I morgen: {{ diag.get('tomorrow_period_count', 0) }}
+
+  **Morgendagens priser modtaget:**  
+  {% if
+    diag.get('tomorrow_cache_ready', false)
+    and diag.get('tomorrow_period_count', 0) | int(0) > 0
+  %}
+  Ja – {{ diag.get('tomorrow_period_count', 0) }} perioder
+  {% else %}
+  Nej
+  {% endif %}
+
+  **Seneste EV-notifikation:**  
+  {% if notification not in ['unknown', 'unavailable', 'none', ''] %}
+  {{ notification }}
+  {% else %}
+  Ingen notifikation registreret
+  {% endif %}

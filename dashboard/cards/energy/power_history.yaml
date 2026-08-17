@@ -1,0 +1,30 @@
+###############################################################################
+# ITME EnergiKompas – Power History Dashboard Card
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Displays the development in current electrical power consumption over the
+#   latest 24 hours.
+#
+# Data Sources:
+#   sensor.itme_energikompas_aktuelt_effektforbrug
+#
+# Dependencies:
+#   Home Assistant History Graph Card
+#
+# Used By:
+#   dashboard/views/04_energy.yaml
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial implementation.
+###############################################################################
+
+type: history-graph
+title: Effektforbrug – seneste 24 timer
+hours_to_show: 24
+entities:
+
+  - entity: sensor.itme_energikompas_aktuelt_effektforbrug
+    name: Effektforbrug

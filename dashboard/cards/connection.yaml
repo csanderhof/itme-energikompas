@@ -1,0 +1,26 @@
+# =============================================================================
+# ITME EnergiKompas Dashboard – Forbindelsesstatus
+# -----------------------------------------------------------------------------
+# Formål:
+# Viser om Saveeye-måleren aktuelt er forbundet og sender MQTT-data.
+#
+# Datakilde:
+# binary_sensor.itme_energikompas_online
+#
+# Version:
+# 1.1.0
+#
+# Ændringshistorik:
+# 1.0.0 - Oprettet med sensor.itme_energikompas_last_measurement
+# 1.1.0 - Skiftet til binary_sensor.itme_energikompas_online
+# =============================================================================
+
+type: tile
+entity: binary_sensor.itme_energikompas_online
+name: Forbindelse
+icon: mdi:lan-connect
+vertical: false
+hide_state: false
+
+tap_action:
+  action: more-info

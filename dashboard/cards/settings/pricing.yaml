@@ -1,0 +1,35 @@
+###############################################################################
+# ITME EnergiKompas – Pricing Settings
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Provides configuration of the price calculation model used by ITME EnergiKompas.
+#
+# Data Sources:
+#   input_select.itme_energikompas_prisberegningsmodel
+#
+# Dependencies:
+#   Home Assistant Entities Card
+#
+# Used By:
+#   dashboard/views/06_settings.yaml
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial pricing model configuration.
+###############################################################################
+
+type: entities
+title: Prisberegning
+show_header_toggle: false
+
+entities:
+
+  #############################################################################
+  # Price Calculation Model
+  #############################################################################
+
+  - entity: input_select.itme_energikompas_prisberegningsmodel
+    name: Prisberegningsmodel
+    icon: mdi:calculator-variant

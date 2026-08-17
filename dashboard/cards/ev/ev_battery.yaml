@@ -1,0 +1,35 @@
+###############################################################################
+# ITME EnergiKompas – EV Battery Dashboard Card
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Displays the current EV battery state of charge through the normalized
+#   ITME EnergiKompas EV battery entity.
+#
+# Data Sources:
+#   sensor.itme_energikompas_ev_batteriniveau
+#
+# Dependencies:
+#   Home Assistant Gauge Card
+#
+# Used By:
+#   dashboard/views/05_ev.yaml
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial implementation.
+###############################################################################
+
+type: gauge
+entity: sensor.itme_energikompas_ev_batteriniveau
+name: Batteriniveau
+min: 0
+max: 100
+unit: "%"
+needle: true
+
+severity:
+  red: 0
+  yellow: 20
+  green: 50

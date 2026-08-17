@@ -1,0 +1,82 @@
+###############################################################################
+# ITME EnergiKompas – Energy Consumption Dashboard Card
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Displays accumulated energy consumption for the current day, week,
+#   month and year in a compact and consistent desktop-oriented grid.
+#
+# Data Sources:
+#   sensor.itme_energikompas_energiforbrug_i_dag
+#   sensor.itme_energikompas_energiforbrug_denne_uge
+#   sensor.itme_energikompas_energiforbrug_denne_maned
+#   sensor.itme_energikompas_energiforbrug_dette_ar
+#
+# Dependencies:
+#   Home Assistant Grid Card
+#   Home Assistant Tile Card
+#
+# Used By:
+#   dashboard/views/04_energy.yaml
+#
+# Version:
+#   1.0.1
+#
+# Change History:
+#   1.0.0 - Initial implementation with day, week, month and year.
+#   1.0.1 - Corrected Utility Meter entity IDs to match generated entities.
+#   1.1.0 - Changed tiles to horizontal layout for a more compact dashboard.
+###############################################################################
+
+type: grid
+columns: 2
+square: false
+
+cards:
+
+  #############################################################################
+  # Daily Energy Consumption
+  #############################################################################
+
+  - type: tile
+    entity: sensor.itme_energikompas_energiforbrug_i_dag
+    name: I dag
+    icon: mdi:calendar-today
+    vertical: false
+    tap_action:
+      action: more-info
+
+  #############################################################################
+  # Weekly Energy Consumption
+  #############################################################################
+
+  - type: tile
+    entity: sensor.itme_energikompas_energiforbrug_denne_uge
+    name: Denne uge
+    icon: mdi:calendar-week
+    vertical: false
+    tap_action:
+      action: more-info
+
+  #############################################################################
+  # Monthly Energy Consumption
+  #############################################################################
+
+  - type: tile
+    entity: sensor.itme_energikompas_energiforbrug_denne_maned
+    name: Denne måned
+    icon: mdi:calendar-month
+    vertical: false
+    tap_action:
+      action: more-info
+
+  #############################################################################
+  # Yearly Energy Consumption
+  #############################################################################
+
+  - type: tile
+    entity: sensor.itme_energikompas_energiforbrug_dette_ar
+    name: Dette år
+    icon: mdi:calendar
+    vertical: false
+    tap_action:
+      action: more-info

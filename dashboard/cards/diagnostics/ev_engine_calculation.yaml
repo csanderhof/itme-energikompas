@@ -1,0 +1,21 @@
+# ITME EnergiKompas Diagnostics – EV Calculation Engine
+# Version: 1.1.0
+
+type: entities
+title: Calculation Engine
+show_header_toggle: false
+entities:
+  - entity: sensor.itme_energikompas_ev_noedvendig_batterienergi
+    name: Batterienergi
+
+  - entity: sensor.itme_energikompas_ev_noedvendig_netenergi
+    name: Netenergi
+
+  - entity: sensor.itme_energikompas_ev_estimeret_ladetid
+    name: Estimeret ladetid
+
+  - entity: sensor.itme_energikompas_ev_tilgaengelig_tid
+    name: Tilgængelig tid
+
+  - entity: binary_sensor.itme_energikompas_ev_kan_naa_deadline
+    name: Deadline kan nås

@@ -1,0 +1,59 @@
+itme_energikompas_calibrate_meter:
+  alias: "ITME EnergiKompas Kalibrer Målerstand"
+  icon: mdi:target
+  mode: single
+
+  sequence:
+    - variables:
+        physical_state: >
+          {{ states('input_number.itme_energikompas_fysisk_maaleraflaesning') }}
+        energy_state: >
+          {{ states('sensor.itme_energikompas_beregnet_energiforbrug') }}
+
+    - choose:
+        - conditions:
+            - condition: template
+              value_template: >
+                {{
+                  physical_state not in ['unknown', 'unavailable', 'none', '']
+                  and
+                  energy_state not in ['unknown', 'unavailable', 'none', '']
+                }}
+          sequence:
+            - variables:
+                physical: >
+                  {{ physical_state | float }}
+                energy: >
+                  {{ energy_state | float }}
+                new_start: >
+                  {{ physical - energy }}
+
+            - action: input_number.set_value
+              target:
+                entity_id: input_number.itme_energikompas_startmaalerstand
+              data:
+                value: "{{ new_start }}"
+
+            - action: persistent_notification.create
+              data:
+                title: "ITME EnergiKompas er kalibreret"
+                message: >
+                  Den fysiske målerstand er
+                  {{ physical | round(3) }} kWh.
+
+                  Startmålerstanden er indstillet til
+                  {{ new_start | round(3) }} kWh.
+
+      default:
+        - action: persistent_notification.create
+          data:
+            title: "ITME EnergiKompas-kalibrering mislykkedes"
+            message: >
+              Kalibreringen kunne ikke gennemføres.
+
+              Fysisk måleraflæsning: {{ physical_state }}
+
+              Beregnet energiforbrug: {{ energy_state }}
+
+              Kontrollér ITME EnergiKompas-entiteterne under
+              Udviklerværktøjer → Tilstande.

@@ -1,0 +1,22 @@
+# =============================================================================
+# ITME EnergiKompas Dashboard Card – Notifications
+# Version: 1.0.0
+#
+# Viser og styrer ITME EnergiKompas' centrale notifikationshelper.
+# =============================================================================
+
+type: tile
+entity: input_boolean.itme_energikompas_notification_enable
+name: ITME EnergiKompas-notifikationer
+icon: mdi:bell
+vertical: false
+hide_state: false
+
+tap_action:
+  action: toggle
+
+hold_action:
+  action: more-info
+
+features:
+  - type: toggle

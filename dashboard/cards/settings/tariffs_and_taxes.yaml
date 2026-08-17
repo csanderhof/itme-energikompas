@@ -1,0 +1,54 @@
+###############################################################################
+# ITME EnergiKompas – Tariffs and Taxes Settings
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Provides configuration of the supplements, tariffs and taxes included in
+#   the calculated ITME EnergiKompas electricity price.
+#
+# Data Sources:
+#   input_number.itme_energikompas_energiselskab_tillaeg
+#   input_number.itme_energikompas_energinet_tarif
+#   input_number.itme_energikompas_elafgift
+#
+# Dependencies:
+#   Home Assistant Entities Card
+#
+# Used By:
+#   dashboard/views/06_settings.yaml
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial tariff and tax configuration.
+###############################################################################
+
+type: entities
+title: Tariffer og afgifter
+show_header_toggle: false
+
+entities:
+
+  #############################################################################
+  # Energy Supplier Supplement
+  #############################################################################
+
+  - entity: input_number.itme_energikompas_energiselskab_tillaeg
+    name: Energiselskabets tillæg
+    icon: mdi:store
+
+  #############################################################################
+  # Energinet Tariff
+  #############################################################################
+
+  - entity: input_number.itme_energikompas_energinet_tarif
+    name: Energinet-tarif
+    icon: mdi:transmission-tower
+
+  #############################################################################
+  # Electricity Tax
+  #############################################################################
+
+  - entity: input_number.itme_energikompas_elafgift
+    name: Elafgift
+    icon: mdi:bank

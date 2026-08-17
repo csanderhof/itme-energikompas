@@ -1,0 +1,52 @@
+###############################################################################
+# ITME EnergiKompas Dashboard – Health
+# Version: 2.0.0
+#
+# Scope:
+#   The left column is preserved:
+#   - Health Score
+#   - Health Score – Delresultater
+#   - Kommunikationskvalitet / WiFi-signal
+#
+#   Only the right column is changed:
+#   - Kommunikation – seneste 24 timer
+#   - Datakvalitet – seneste 24 timer
+###############################################################################
+
+title: Health
+path: health
+icon: mdi:heart-pulse
+
+type: sections
+max_columns: 2
+
+sections:
+  ###########################################################################
+  # Left column – preserved
+  ###########################################################################
+  - type: grid
+    cards:
+      - type: heading
+        heading: System Health
+        icon: mdi:heart-pulse
+
+      - !include ../cards/health/health_score.yaml
+      - !include ../cards/health/health_subscores.yaml
+
+      - type: heading
+        heading: Kommunikationskvalitet
+        icon: mdi:wifi
+
+      - !include ../cards/health/wifi_history.yaml
+
+  ###########################################################################
+  # Right column – revised
+  ###########################################################################
+  - type: grid
+    cards:
+      - type: heading
+        heading: Health-historik
+        icon: mdi:chart-line
+
+      - !include ../cards/health/communication_history.yaml
+      - !include ../cards/health/data_quality_history.yaml

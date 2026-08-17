@@ -1,0 +1,451 @@
+###############################################################################
+# ITME EnergiKompas
+# Script: Daily Energy Summary
+# Entity: script.itme_energikompas_daily_energy_summary
+# Version: 1.0.2
+#
+# Chapter:
+#   7.16 – Daglig energioversigt
+#
+# Content:
+#   7.16.1 Dagens forbrug
+#   7.16.2 Aktuel elpris
+#   7.16.3 Billigste sammenhængende 3-timers periode
+#   7.16.4 Billigste sammenhængende 5-timers periode
+#   7.16.5 Dyreste sammenhængende 3-timers periode
+#   7.16.6 EV-status og daglig push-notifikation
+#
+# Price calculation:
+#   Uses the same consumer-price model as Charging Planner:
+#
+#   (spot + supplier surcharge + grid tariff excl. VAT
+#    + Energinet tariff + electricity tax) × 1.25
+#
+# Delivery:
+#   Uses script.itme_energikompas_send_notification.
+#
+# Energy source:
+#   sensor.itme_energikompas_energiforbrug_i_dag
+#
+# Nord Pool source:
+#   sensor.itme_energikompas_nordpool_prisdata_i_dag
+#   attribute: perioder
+###############################################################################
+
+itme_energikompas_daily_energy_summary:
+  alias: "ITME EnergiKompas – Daglig energioversigt"
+  description: "Beregner og sender ITME EnergiKompas' daglige energioversigt."
+  icon: mdi:calendar-text-outline
+  mode: single
+
+  sequence:
+    ###########################################################################
+    # Read today's energy consumption and current price
+    ###########################################################################
+    - variables:
+        today_energy_kwh: >-
+          {% if
+            states('sensor.itme_energikompas_energiforbrug_i_dag')
+              not in ['unknown', 'unavailable', 'none', '']
+          %}
+            {{
+              states('sensor.itme_energikompas_energiforbrug_i_dag')
+              | float(0)
+              | round(1)
+            }}
+          {% else %}
+            {{ none }}
+          {% endif %}
+
+        current_price: >-
+          {% if
+            states('sensor.itme_energikompas_aktuel_elpris')
+              not in ['unknown', 'unavailable', 'none', '']
+          %}
+            {{ states('sensor.itme_energikompas_aktuel_elpris') | float(0) | round(2) }}
+          {% else %}
+            {{ none }}
+          {% endif %}
+
+    ###########################################################################
+    # Normalize today's Nord Pool periods with full consumer price
+    ###########################################################################
+    - variables:
+        priced_periods: >-
+          {% set raw =
+            state_attr(
+              'sensor.itme_energikompas_nordpool_prisdata_i_dag',
+              'perioder'
+            ) or []
+          %}
+          {% set result = namespace(periods=[]) %}
+
+          {% for period in raw %}
+            {% set start = as_local(as_datetime(period.start)) %}
+            {% set end = as_local(as_datetime(period.end)) %}
+            {% set spot = period.spot_dkk_kwh | float(0) %}
+
+            {% if start is not none and end is not none and end > start %}
+              {% set month = start.month %}
+              {% set hour = start.hour %}
+
+              {% if hour < 6 %}
+                {% set grid =
+                  states('input_number.itme_energikompas_nettarif_lavlast') | float(0)
+                %}
+              {% elif hour < 17 %}
+                {% if 4 <= month <= 9 %}
+                  {% set grid =
+                    states(
+                      'input_number.itme_energikompas_nettarif_sommer_hojlast'
+                    ) | float(0)
+                  %}
+                {% else %}
+                  {% set grid =
+                    states(
+                      'input_number.itme_energikompas_nettarif_vinter_hojlast'
+                    ) | float(0)
+                  %}
+                {% endif %}
+              {% elif hour < 21 %}
+                {% if 4 <= month <= 9 %}
+                  {% set grid =
+                    states(
+                      'input_number.itme_energikompas_nettarif_sommer_spidslast'
+                    ) | float(0)
+                  %}
+                {% else %}
+                  {% set grid =
+                    states(
+                      'input_number.itme_energikompas_nettarif_vinter_spidslast'
+                    ) | float(0)
+                  %}
+                {% endif %}
+              {% else %}
+                {% if 4 <= month <= 9 %}
+                  {% set grid =
+                    states(
+                      'input_number.itme_energikompas_nettarif_sommer_hojlast'
+                    ) | float(0)
+                  %}
+                {% else %}
+                  {% set grid =
+                    states(
+                      'input_number.itme_energikompas_nettarif_vinter_hojlast'
+                    ) | float(0)
+                  %}
+                {% endif %}
+              {% endif %}
+
+              {% set supplier =
+                states('input_number.itme_energikompas_energiselskab_tillaeg') | float(0)
+              %}
+              {% set energinet =
+                states('input_number.itme_energikompas_energinet_tarif') | float(0)
+              %}
+              {% set tax =
+                states('input_number.itme_energikompas_elafgift') | float(0)
+              %}
+
+              {% set total =
+                (
+                  spot
+                  + supplier
+                  + (grid / 1.25)
+                  + energinet
+                  + tax
+                ) * 1.25
+              %}
+
+              {% set result.periods = result.periods + [{
+                'start': start.isoformat(),
+                'end': end.isoformat(),
+                'price': total
+              }] %}
+            {% endif %}
+          {% endfor %}
+
+          {{ result.periods }}
+
+    ###########################################################################
+    # Find cheapest 3-hour, cheapest 5-hour and most expensive 3-hour windows
+    ###########################################################################
+    - variables:
+        cheapest_3h: >-
+          {% set periods = priced_periods %}
+          {% set best = namespace(
+            average=999999,
+            start=none,
+            end=none
+          ) %}
+
+          {% for i in range(periods | count) %}
+            {% set window = namespace(
+              seconds=0,
+              weighted=0,
+              start=as_datetime(periods[i].start),
+              end=none
+            ) %}
+
+            {% for j in range(i, periods | count) %}
+              {% if window.seconds < 10800 %}
+                {% set p_start = as_datetime(periods[j].start) %}
+                {% set p_end = as_datetime(periods[j].end) %}
+                {% set seconds =
+                  as_timestamp(p_end) - as_timestamp(p_start)
+                %}
+                {% set window.seconds = window.seconds + seconds %}
+                {% set window.weighted =
+                  window.weighted
+                  + (periods[j].price | float(0) * seconds)
+                %}
+                {% set window.end = p_end %}
+              {% endif %}
+            {% endfor %}
+
+            {% if window.seconds == 10800 %}
+              {% set average = window.weighted / window.seconds %}
+              {% if average < best.average %}
+                {% set best.average = average %}
+                {% set best.start = window.start %}
+                {% set best.end = window.end %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+
+          {{
+            {
+              'start': best.start.isoformat() if best.start else none,
+              'end': best.end.isoformat() if best.end else none,
+              'average': best.average if best.start else none
+            }
+          }}
+
+        cheapest_5h: >-
+          {% set periods = priced_periods %}
+          {% set best = namespace(
+            average=999999,
+            start=none,
+            end=none
+          ) %}
+
+          {% for i in range(periods | count) %}
+            {% set window = namespace(
+              seconds=0,
+              weighted=0,
+              start=as_datetime(periods[i].start),
+              end=none
+            ) %}
+
+            {% for j in range(i, periods | count) %}
+              {% if window.seconds < 18000 %}
+                {% set p_start = as_datetime(periods[j].start) %}
+                {% set p_end = as_datetime(periods[j].end) %}
+                {% set seconds =
+                  as_timestamp(p_end) - as_timestamp(p_start)
+                %}
+                {% set window.seconds = window.seconds + seconds %}
+                {% set window.weighted =
+                  window.weighted
+                  + (periods[j].price | float(0) * seconds)
+                %}
+                {% set window.end = p_end %}
+              {% endif %}
+            {% endfor %}
+
+            {% if window.seconds == 18000 %}
+              {% set average = window.weighted / window.seconds %}
+              {% if average < best.average %}
+                {% set best.average = average %}
+                {% set best.start = window.start %}
+                {% set best.end = window.end %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+
+          {{
+            {
+              'start': best.start.isoformat() if best.start else none,
+              'end': best.end.isoformat() if best.end else none,
+              'average': best.average if best.start else none
+            }
+          }}
+
+        expensive_3h: >-
+          {% set periods = priced_periods %}
+          {% set worst = namespace(
+            average=-999999,
+            start=none,
+            end=none
+          ) %}
+
+          {% for i in range(periods | count) %}
+            {% set window = namespace(
+              seconds=0,
+              weighted=0,
+              start=as_datetime(periods[i].start),
+              end=none
+            ) %}
+
+            {% for j in range(i, periods | count) %}
+              {% if window.seconds < 10800 %}
+                {% set p_start = as_datetime(periods[j].start) %}
+                {% set p_end = as_datetime(periods[j].end) %}
+                {% set seconds =
+                  as_timestamp(p_end) - as_timestamp(p_start)
+                %}
+                {% set window.seconds = window.seconds + seconds %}
+                {% set window.weighted =
+                  window.weighted
+                  + (periods[j].price | float(0) * seconds)
+                %}
+                {% set window.end = p_end %}
+              {% endif %}
+            {% endfor %}
+
+            {% if window.seconds == 10800 %}
+              {% set average = window.weighted / window.seconds %}
+              {% if average > worst.average %}
+                {% set worst.average = average %}
+                {% set worst.start = window.start %}
+                {% set worst.end = window.end %}
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+
+          {{
+            {
+              'start': worst.start.isoformat() if worst.start else none,
+              'end': worst.end.isoformat() if worst.end else none,
+              'average': worst.average if worst.start else none
+            }
+          }}
+
+    ###########################################################################
+    # Build context-aware EV section
+    ###########################################################################
+    - variables:
+        ev_section: >-
+          {% set lifecycle =
+            states('sensor.itme_energikompas_ev_plan_lifecycle')
+          %}
+          {% set connected =
+            is_state('binary_sensor.itme_energikompas_ev_tilsluttet', 'on')
+          %}
+          {% set start =
+            states('sensor.itme_energikompas_ev_planlagt_ladestart')
+          %}
+          {% set end =
+            states('sensor.itme_energikompas_ev_planlagt_ladeslut')
+          %}
+          {% set cost =
+            states('sensor.itme_energikompas_ev_estimeret_ladepris')
+          %}
+
+          🚗 Elbil
+
+          {% if lifecycle == 'ACTIVE' %}
+          Status:
+          Oplader nu.
+
+          Planlagt afslutning:
+          {{ as_local(as_datetime(end)).strftime('%H:%M')
+             if end not in ['unknown', 'unavailable', 'none', '']
+             else 'Ukendt' }}
+
+          Forventet pris:
+          {{ cost | float(0) | round(2) }} kr.
+          {% elif lifecycle == 'PLANNED' %}
+          Status:
+          Bil hjemme – ladeplan beregnet.
+
+          Start:
+          {{ as_local(as_datetime(start)).strftime('%H:%M')
+             if start not in ['unknown', 'unavailable', 'none', '']
+             else 'Ukendt' }}
+
+          Slut:
+          {{ as_local(as_datetime(end)).strftime('%H:%M')
+             if end not in ['unknown', 'unavailable', 'none', '']
+             else 'Ukendt' }}
+
+          Forventet pris:
+          {{ cost | float(0) | round(2) }} kr.
+          {% elif not connected %}
+          Status:
+          Ingen bil hjemme.
+
+          Ingen aktiv ladeplan.
+
+          Årsag:
+          Ingen bil registreret hjemme.
+          {% elif lifecycle == 'COMPLETED' %}
+          Status:
+          Seneste ladeplan er afsluttet.
+
+          Ingen aktiv ladeplan.
+          {% else %}
+          Status:
+          Bil hjemme – ingen aktiv ladeplan.
+
+          Årsag:
+          {{ states('sensor.itme_energikompas_ev_planstatus')
+             if states('sensor.itme_energikompas_ev_planstatus')
+               not in ['unknown', 'unavailable', 'none', '']
+             else 'Der er endnu ikke beregnet en gyldig ladeplan.' }}
+          {% endif %}
+
+    ###########################################################################
+    # Build final message
+    ###########################################################################
+    - variables:
+        summary_message: >-
+          Godmorgen ☀️
+
+          Dagens forbrug indtil nu:
+          {% if today_energy_kwh is not none %}
+          {{ today_energy_kwh | replace('.', ',') }} kWh
+          {% else %}
+          Ikke tilgængeligt
+          {% endif %}
+
+          Aktuel elpris:
+          {% if current_price is not none %}
+          {{ current_price | replace('.', ',') }} kr./kWh
+          {% else %}
+          Ikke tilgængelig
+          {% endif %}
+
+          Billigste 3 timer:
+          {% if cheapest_3h.start %}
+          {{ as_local(as_datetime(cheapest_3h.start)).strftime('%H:%M') }}
+          –{{ as_local(as_datetime(cheapest_3h.end)).strftime('%H:%M') }}
+          {% else %}
+          Kan ikke beregnes
+          {% endif %}
+
+          Billigste 5 timer:
+          {% if cheapest_5h.start %}
+          {{ as_local(as_datetime(cheapest_5h.start)).strftime('%H:%M') }}
+          –{{ as_local(as_datetime(cheapest_5h.end)).strftime('%H:%M') }}
+          {% else %}
+          Kan ikke beregnes
+          {% endif %}
+
+          Dyreste periode:
+          {% if expensive_3h.start %}
+          {{ as_local(as_datetime(expensive_3h.start)).strftime('%H:%M') }}
+          –{{ as_local(as_datetime(expensive_3h.end)).strftime('%H:%M') }}
+          {% else %}
+          Kan ikke beregnes
+          {% endif %}
+
+          {{ ev_section }}
+
+    ###########################################################################
+    # Send through the shared ITME EnergiKompas notification adapter
+    ###########################################################################
+    - action: script.itme_energikompas_send_notification
+      data:
+        title: "ITME EnergiKompas – Daglig energioversigt"
+        message: "{{ summary_message }}"

@@ -1,0 +1,20 @@
+# =============================================================================
+# ITME EnergiKompas – General Notification Categories
+# Version: 1.1.0
+# =============================================================================
+
+type: entities
+title: ITME EnergiKompas-notifikationer
+show_header_toggle: false
+entities:
+  - entity: input_boolean.itme_energikompas_notification_daily
+    name: Daglig rapport
+    icon: mdi:file-chart-outline
+
+  - entity: input_boolean.itme_energikompas_notification_high_usage
+    name: Højt strømforbrug
+    icon: mdi:lightning-bolt-alert
+
+  - entity: input_boolean.itme_energikompas_notification_meter_offline
+    name: Måler offline
+    icon: mdi:meter-electric-outline

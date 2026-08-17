@@ -1,0 +1,27 @@
+###############################################################################
+# ITME EnergiKompas – General Notification Categories
+# Version: 1.2.1
+#
+# Adds scheduling and source configuration for Chapter 7.16.
+###############################################################################
+
+type: entities
+show_header_toggle: false
+
+entities:
+  - entity: input_boolean.itme_energikompas_notification_daily
+    name: Daglig energioversigt
+    icon: mdi:file-chart-outline
+
+  - entity: input_datetime.itme_energikompas_daily_energy_summary_time
+    name: Tidspunkt
+    icon: mdi:clock-outline
+
+
+  - entity: input_boolean.itme_energikompas_notification_high_usage
+    name: Højt strømforbrug
+    icon: mdi:lightning-bolt-alert
+
+  - entity: input_boolean.itme_energikompas_notification_meter_offline
+    name: Måler offline
+    icon: mdi:meter-electric-outline

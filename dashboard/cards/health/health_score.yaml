@@ -1,0 +1,15 @@
+###############################################################################
+# ITME EnergiKompas Health – Health Score
+# Version: 1.0.0
+###############################################################################
+
+type: gauge
+entity: sensor.itme_energikompas_health_score
+name: ITME EnergiKompas Health Score
+min: 0
+max: 100
+needle: false
+severity:
+  red: 0
+  yellow: 70
+  green: 85

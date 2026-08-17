@@ -1,0 +1,29 @@
+# =============================================================================
+# ITME EnergiKompas Dashboard
+# Version: 1.1.0
+#
+# Main entry point for the ITME EnergiKompas Home Assistant dashboard.
+#
+# Views:
+#   /config/itme_energikompas/dashboard/views/
+#
+# Reusable cards:
+#   /config/itme_energikompas/dashboard/cards/
+#
+# Change History:
+#   1.0.0 - Initial System Status dashboard.
+#   1.0.1 - Added Diagnostics view.
+#   1.1.0 - Prepared dashboard for GitHub distribution.
+#           Added System Status, Diagnostics, Health, Energy, EV and Settings
+#           views and removed installation-specific dependencies.
+# =============================================================================
+
+title: ITME EnergiKompas
+
+views:
+  - !include views/01_system_status.yaml
+  - !include views/02_diagnostics.yaml
+  - !include views/03_health.yaml
+  - !include views/04_energy.yaml
+  - !include views/05_ev.yaml
+  - !include views/06_settings.yaml

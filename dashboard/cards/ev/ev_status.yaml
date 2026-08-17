@@ -1,0 +1,36 @@
+###############################################################################
+# ITME EnergiKompas EV – Status
+# Version: 1.0.1
+###############################################################################
+
+type: grid
+columns: 2
+square: false
+cards:
+  - type: tile
+    entity: binary_sensor.itme_energikompas_ev_tilsluttet
+    name: Bil tilsluttet
+    icon: mdi:ev-plug-type2
+    vertical: false
+    hide_state: false
+
+  - type: tile
+    entity: binary_sensor.itme_energikompas_ev_ladning_anbefalet
+    name: Ladning anbefalet
+    icon: mdi:ev-station
+    vertical: false
+    hide_state: false
+
+  - type: tile
+    entity: sensor.itme_energikompas_ev_ladeeffekt
+    name: Ladeeffekt
+    icon: mdi:lightning-bolt
+    vertical: false
+    hide_state: false
+
+  - type: tile
+    entity: sensor.itme_energikompas_ev_planstatus
+    name: Ladeplan
+    icon: mdi:car-clock
+    vertical: false
+    hide_state: false

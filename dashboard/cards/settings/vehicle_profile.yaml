@@ -1,0 +1,66 @@
+###############################################################################
+# ITME EnergiKompas – Vehicle Profile Settings
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Provides user-configurable vehicle properties used by ITME EnergiKompas calculations
+#   and future smart-charging logic.
+#
+# Data Sources:
+#   input_number.itme_energikompas_ev_batterikapacitet
+#   input_number.itme_energikompas_ev_ladeeffekt
+#   input_number.itme_energikompas_ev_oplad_med
+#
+# Dependencies:
+#   Home Assistant Entities Card
+#
+# Used By:
+#   dashboard/views/06_settings.yaml
+#
+# Version:
+#   1.3.0
+#
+# Change History:
+#   1.0.0 - Initial vehicle profile settings.
+#   1.1.0 - Added maximum AC charging power.
+#   1.2.0 - Added manually configured required charging time.
+#   1.3.0 - Replaced manual charging time with required charge percentage.
+###############################################################################
+
+type: entities
+title: Bilprofil
+show_header_toggle: false
+
+entities:
+
+  #############################################################################
+  # Usable Battery Capacity
+  #############################################################################
+
+  - entity: input_number.itme_energikompas_ev_batterikapacitet
+    name: Batterikapacitet
+    icon: mdi:car-battery
+
+  #############################################################################
+  # Maximum AC Charging Power
+  #############################################################################
+
+  - entity: input_number.itme_energikompas_ev_ladeeffekt
+    name: Maksimal AC-ladeeffekt
+    icon: mdi:ev-station
+
+  - entity: input_number.itme_energikompas_ev_ladeeffektivitet
+    name: Ladeeffektivitet
+    icon: mdi:battery-charging
+
+  #############################################################################
+  # Required Charge Percentage
+  #
+  # Defines how many percentage points of the configured battery capacity
+  # ITME EnergiKompas shall add during the next planned charging session.
+  #
+  # Zero percent means that no automatic charging is required.
+  #############################################################################
+
+  - entity: input_number.itme_energikompas_ev_oplad_med
+    name: Oplad med
+    icon: mdi:battery-plus

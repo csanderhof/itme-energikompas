@@ -1,0 +1,7 @@
+- platform: integration
+  source: sensor.itme_energikompas_aktuelt_effektforbrug
+  name: ITME EnergiKompas Beregnet Energiforbrug
+  unique_id: itme_energikompas_integrated_energy
+  unit_prefix: k
+  round: 3
+  method: left

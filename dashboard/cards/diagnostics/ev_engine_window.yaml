@@ -1,0 +1,24 @@
+# ITME EnergiKompas Diagnostics – Charging Window Engine
+# Version: 1.1.0
+
+type: entities
+title: Charging Window Engine
+show_header_toggle: false
+entities:
+  - entity: binary_sensor.itme_energikompas_ev_ladeplan_gyldig
+    name: Plan gyldig
+
+  - entity: binary_sensor.itme_energikompas_ev_ladevindue_aktiv
+    name: Vindue aktivt
+
+  - entity: sensor.itme_energikompas_ev_ladevindue_start
+    name: Vindue start
+    format: datetime
+
+  - entity: sensor.itme_energikompas_ev_ladefrist
+    name: Deadline
+    format: datetime
+
+  - entity: sensor.itme_energikompas_ev_ladevindue_slut
+    name: Vindue slut
+    format: datetime

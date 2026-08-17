@@ -1,0 +1,14 @@
+###############################################################################
+# ITME EnergiKompas – Recalculate EV Charging Plan
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Starts an immediate recalculation of Nord Pool price caches,
+#   Charging Planner v2 and Planning Summary Engine.
+#
+# Version:
+#   1.0.0
+###############################################################################
+
+itme_energikompas_ev_genberegn_ladeplan:
+  name: Genberegn EV-ladeplan
+  icon: mdi:calculator-variant-outline

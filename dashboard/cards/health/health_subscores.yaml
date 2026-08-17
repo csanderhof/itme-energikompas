@@ -1,0 +1,16 @@
+###############################################################################
+# ITME EnergiKompas Health – Delresultater
+# Version: 1.0.0
+###############################################################################
+
+type: entities
+title: Health Score – Delresultater
+show_header_toggle: false
+entities:
+  - entity: sensor.itme_energikompas_communication_score
+    name: Kommunikation
+    icon: mdi:access-point-network
+
+  - entity: sensor.itme_energikompas_data_quality_score
+    name: Datakvalitet
+    icon: mdi:database-check
