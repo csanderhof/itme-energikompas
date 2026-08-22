@@ -21,9 +21,10 @@
 title: ITME EnergiKompas
 
 views:
-  - !include views/01_system_status.yaml
-  - !include views/02_diagnostics.yaml
-  - !include views/03_health.yaml
-  - !include views/04_energy.yaml
-  - !include views/05_ev.yaml
-  - !include views/06_settings.yaml
+  - !include views/01_overview.yaml
+  - !include views/02_system_status.yaml
+  - !include views/03_diagnostics.yaml
+  - !include views/04_health.yaml
+  - !include views/05_energy.yaml
+  - !include views/06_ev.yaml
+  - !include views/07_settings.yaml

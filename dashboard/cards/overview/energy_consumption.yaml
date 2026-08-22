@@ -1,0 +1,42 @@
+###############################################################################
+# ITME EnergiKompas – Overview – Energy Consumption
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Shows accumulated electricity consumption for the primary calendar periods.
+#
+# Version:
+#   1.0.0
+###############################################################################
+
+type: grid
+columns: 2
+square: false
+
+cards:
+  - type: tile
+    entity: sensor.itme_energikompas_energiforbrug_i_dag
+    name: I dag
+    icon: mdi:calendar-today
+    vertical: true
+    hide_state: false
+
+  - type: tile
+    entity: sensor.itme_energikompas_energiforbrug_denne_uge
+    name: Denne uge
+    icon: mdi:calendar-week
+    vertical: true
+    hide_state: false
+
+  - type: tile
+    entity: sensor.itme_energikompas_energiforbrug_denne_maned
+    name: Denne måned
+    icon: mdi:calendar-month
+    vertical: true
+    hide_state: false
+
+  - type: tile
+    entity: sensor.itme_energikompas_energiforbrug_dette_ar
+    name: Dette år
+    icon: mdi:calendar
+    vertical: true
+    hide_state: false

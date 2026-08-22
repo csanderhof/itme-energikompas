@@ -1,0 +1,36 @@
+###############################################################################
+# ITME EnergiKompas – Daily Energy Consumption
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Displays electricity consumption per day for the latest 30 days.
+#
+# Source:
+#   sensor.itme_energikompas_beregnet_energiforbrug
+#
+# Statistics:
+#   "change" converts the increasing cumulative energy sensor into consumption
+#   for each daily period.
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial 30-day daily energy consumption graph.
+###############################################################################
+
+type: statistics-graph
+title: Dagligt energiforbrug – seneste 30 dage
+
+chart_type: bar
+
+days_to_show: 30
+period: day
+
+stat_types:
+  - change
+
+hide_legend: true
+
+entities:
+  - entity: sensor.itme_energikompas_beregnet_energiforbrug
+    name: Energiforbrug

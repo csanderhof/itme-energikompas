@@ -1,0 +1,70 @@
+###############################################################################
+# ITME EnergiKompas Dashboard – Overview
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Provides a compact daily overview of electricity consumption and price.
+#
+# Information hierarchy:
+#   1. Current electricity price and consumption
+#   2. Energy consumption for current periods
+#   3. Hourly consumption today
+#   4. Daily consumption this month
+#
+# Design goals:
+#   - Native Home Assistant cards only
+#   - Two-column desktop layout
+#   - Compact presentation
+#   - Designed to fit on one desktop screen without vertical scrolling
+#   - Detailed analysis remains in the Energy view
+#
+# Dependencies:
+#   Cards in dashboard/cards/overview/
+#
+# Version:
+#   1.0.0
+#
+# Change History:
+#   1.0.0 - Initial ITME EnergiKompas Overview.
+###############################################################################
+
+title: Overview
+path: overview
+icon: mdi:home-lightning-bolt
+
+type: sections
+max_columns: 2
+
+sections:
+  ###########################################################################
+  # Current energy and hourly consumption
+  ###########################################################################
+  - type: grid
+    cards:
+      - type: heading
+        heading: Aktuel energi
+        icon: mdi:lightning-bolt
+
+      - !include ../cards/overview/current_energy.yaml
+
+      - type: heading
+        heading: Energiforbrug pr. time
+        icon: mdi:chart-line
+
+      - !include ../cards/overview/hourly_consumption.yaml
+
+  ###########################################################################
+  # Consumption totals and daily consumption
+  ###########################################################################
+  - type: grid
+    cards:
+      - type: heading
+        heading: Energiforbrug
+        icon: mdi:counter
+
+      - !include ../cards/overview/energy_consumption.yaml
+
+      - type: heading
+        heading: Energiforbrug pr. dag
+        icon: mdi:chart-bar
+
+      - !include ../cards/overview/daily_consumption.yaml

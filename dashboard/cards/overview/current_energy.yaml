@@ -1,0 +1,35 @@
+###############################################################################
+# ITME EnergiKompas – Overview – Current Energy
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Shows the most important current electricity information.
+#
+# Version:
+#   1.0.0
+###############################################################################
+
+type: grid
+columns: 3
+square: false
+
+cards:
+  - type: tile
+    entity: sensor.itme_energikompas_aktuel_elpris
+    name: Aktuel elpris
+    icon: mdi:cash
+    vertical: true
+    hide_state: false
+
+  - type: tile
+    entity: sensor.itme_energikompas_aktuelt_effektforbrug
+    name: Effektforbrug
+    icon: mdi:flash
+    vertical: true
+    hide_state: false
+
+  - type: tile
+    entity: sensor.itme_energikompas_belastning
+    name: Belastning
+    icon: mdi:gauge
+    vertical: true
+    hide_state: false

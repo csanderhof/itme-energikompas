@@ -1,0 +1,30 @@
+###############################################################################
+# ITME EnergiKompas – Overview – Hourly Consumption
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Shows electricity consumed per hour during the last 24 hours.
+#
+# Source:
+#   sensor.itme_energikompas_beregnet_energiforbrug
+#
+# Statistics:
+#   "change" converts the increasing energy meter into consumption per period.
+#
+# Version:
+#   1.0.0
+###############################################################################
+
+type: statistics-graph
+title: I dag
+chart_type: line
+
+entities:
+  - entity: sensor.itme_energikompas_beregnet_energiforbrug
+    name: Energiforbrug
+
+stat_types:
+  - change
+
+period: hour
+days_to_show: 1
+hide_legend: true

@@ -1,0 +1,30 @@
+###############################################################################
+# ITME EnergiKompas – Overview – Daily Consumption
+# -----------------------------------------------------------------------------
+# Purpose:
+#   Shows electricity consumed per day during the recent month.
+#
+# Source:
+#   sensor.itme_energikompas_beregnet_energiforbrug
+#
+# Statistics:
+#   "change" converts the increasing energy meter into consumption per period.
+#
+# Version:
+#   1.0.0
+###############################################################################
+
+type: statistics-graph
+title: Denne måned
+chart_type: line
+
+entities:
+  - entity: sensor.itme_energikompas_beregnet_energiforbrug
+    name: Energiforbrug
+
+stat_types:
+  - change
+
+period: day
+days_to_show: 30
+hide_legend: true
