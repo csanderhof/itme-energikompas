@@ -5,11 +5,18 @@
 #   Provides a centralized and desktop-oriented configuration interface for
 #   ITME EnergiKompas.
 #
-#   The view uses three columns for compact configuration modules and preserves
-#   full width for the weekly EV availability schedule.
+#   The view uses three-column configuration rows for compact settings modules
+#   and full-width sections for notification configuration and the weekly EV
+#   availability schedule.
 #
 # Architecture:
 #   Each functional settings area is maintained in a separate YAML card file.
+#
+# Scope:
+#   This view contains configuration only.
+#
+#   Read-only EV status information is intentionally excluded because it is
+#   available on the dedicated EV dashboard view.
 #
 # Dependencies:
 #   pricing.yaml
@@ -18,7 +25,6 @@
 #   vehicle_profile.yaml
 #   ev_sources.yaml
 #   nordpool_settings.yaml
-#   ev_status.yaml
 #   notifications.yaml
 #   availability.yaml
 #
@@ -26,7 +32,7 @@
 #   dashboard/dashboard.yaml
 #
 # Version:
-#   2.1.0
+#   2.2.0
 #
 # Change History:
 #   1.0.0 - Initial settings dashboard.
@@ -37,23 +43,21 @@
 #           introduced a three-column desktop layout.
 #   2.1.0 - Consolidated global, general and EV notification settings in
 #           the modular notifications.yaml container.
+#   2.2.0 - Removed redundant EV status module from Settings and changed
+#           notification configuration to full width.
 ###############################################################################
 
 title: Opsætning
 path: settings
 icon: mdi:cog
+
 type: panel
 
 cards:
-
   - type: vertical-stack
     cards:
-
       #########################################################################
       # Pricing, Tariffs and About
-      #
-      # The first row uses three columns to reduce unused horizontal and
-      # vertical space on desktop displays.
       #########################################################################
 
       - type: grid
@@ -61,7 +65,6 @@ cards:
         square: false
 
         cards:
-
           - !include ../cards/settings/pricing.yaml
 
           - !include ../cards/settings/tariffs_and_taxes.yaml
@@ -77,7 +80,6 @@ cards:
         square: false
 
         cards:
-
           - !include ../cards/settings/vehicle_profile.yaml
 
           - !include ../cards/settings/ev_sources.yaml
@@ -85,27 +87,20 @@ cards:
           - !include ../cards/settings/nordpool_settings.yaml
 
       #########################################################################
-      # EV Status and Notification Settings
+      # Notification Settings
       #
-      # These modules remain in two columns because notification configuration
-      # requires more horizontal space than the smaller settings modules.
+      # Notification configuration is full width because notifications.yaml
+      # contains shared delivery settings, general notification categories
+      # and EV notification categories.
       #########################################################################
 
-      - type: grid
-        columns: 2
-        square: false
-
-        cards:
-
-          - !include ../cards/settings/ev_status.yaml
-
-          - !include ../cards/settings/notifications.yaml
+      - !include ../cards/settings/notifications.yaml
 
       #########################################################################
       # EV Availability Schedule
       #
       # The weekly schedule remains full width. The card itself handles the
-      # compact two-column weekday layout.
+      # compact weekday layout.
       #########################################################################
 
       - !include ../cards/settings/availability.yaml

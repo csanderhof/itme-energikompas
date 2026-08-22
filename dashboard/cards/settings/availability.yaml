@@ -3,116 +3,91 @@
 # -----------------------------------------------------------------------------
 # Purpose:
 #   Configures the weekly periods in which the vehicle is available for
-#   charging and the time by which charging must be completed.
+#   charging and the deadline by which charging must be completed.
 #
-# Behaviour:
-#   Each weekday has an activation control.
+# Design:
+#   Compact two-column weekly schedule.
 #
-#   When a weekday is inactive, only the activation control is shown.
-#   When active, availability start, availability end and charging deadline
-#   are displayed.
+#   Each weekday uses a 2 x 2 tile layout:
+#
+#     Active          Charged by
+#     From            Until
 #
 # Dependencies:
 #   Home Assistant Grid Card
 #   Home Assistant Tile Card
-#   Home Assistant Conditional Card
 #
 # Used By:
-#   dashboard/views/06_settings.yaml
+#   dashboard/views/07_settings.yaml
 #
 # Version:
-#   1.0.0
+#   2.1.0
 #
 # Change History:
 #   1.0.0 - Initial weekly EV availability configuration.
+#   2.0.0 - Compact two-column entities layout.
+#   2.1.0 - Rebuilt weekday configuration as compact 2 x 2 tile grids.
 ###############################################################################
 
 type: vertical-stack
 
 cards:
-
-  #############################################################################
-  # Module Heading
-  #############################################################################
-
   - type: heading
     heading: Bilens tilgængelighed
     heading_style: title
     icon: mdi:car-clock
-
-  #############################################################################
-  # Weekday Grid
-  #############################################################################
 
   - type: grid
     columns: 2
     square: false
 
     cards:
-
       #########################################################################
       # Monday
       #########################################################################
 
       - type: vertical-stack
         cards:
-
           - type: heading
             heading: Mandag
-            heading_style: title
+            heading_style: subtitle
 
-          - type: tile
-            entity: input_boolean.itme_energikompas_plan_mandag_aktiv
-            name: Aktiv
-            icon: mdi:calendar-check
-            vertical: false
-            features_position: inline
-            features:
-              - type: toggle
-
-          - type: conditional
-            conditions:
-              - condition: state
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
                 entity: input_boolean.itme_energikompas_plan_mandag_aktiv
-                state: "on"
+                name: Aktiv
+                icon: mdi:calendar-check
+                vertical: false
+                features_position: inline
+                features:
+                  - type: toggle
 
-            card:
-              type: vertical-stack
-              cards:
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_mandag_ladet_senest
+                name: Ladet senest
+                icon: mdi:battery-clock
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: heading
-                  heading: Tilgængelig
-                  heading_style: subtitle
-                  icon: mdi:car-clock
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_mandag_fra
+                name: Fra
+                icon: mdi:clock-start
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: grid
-                  columns: 2
-                  square: false
-                  cards:
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_mandag_fra
-                      name: Fra
-                      icon: mdi:clock-start
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_mandag_til
-                      name: Til
-                      icon: mdi:clock-end
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                - type: tile
-                  entity: input_datetime.itme_energikompas_plan_mandag_ladet_senest
-                  name: Ladet senest
-                  icon: mdi:battery-clock
-                  vertical: false
-                  tap_action:
-                    action: more-info
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_mandag_til
+                name: Til
+                icon: mdi:clock-end
+                vertical: false
+                tap_action:
+                  action: more-info
 
       #########################################################################
       # Tuesday
@@ -120,63 +95,46 @@ cards:
 
       - type: vertical-stack
         cards:
-
           - type: heading
             heading: Tirsdag
-            heading_style: title
+            heading_style: subtitle
 
-          - type: tile
-            entity: input_boolean.itme_energikompas_plan_tirsdag_aktiv
-            name: Aktiv
-            icon: mdi:calendar-check
-            vertical: false
-            features_position: inline
-            features:
-              - type: toggle
-
-          - type: conditional
-            conditions:
-              - condition: state
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
                 entity: input_boolean.itme_energikompas_plan_tirsdag_aktiv
-                state: "on"
+                name: Aktiv
+                icon: mdi:calendar-check
+                vertical: false
+                features_position: inline
+                features:
+                  - type: toggle
 
-            card:
-              type: vertical-stack
-              cards:
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_tirsdag_ladet_senest
+                name: Ladet senest
+                icon: mdi:battery-clock
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: heading
-                  heading: Tilgængelig
-                  heading_style: subtitle
-                  icon: mdi:car-clock
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_tirsdag_fra
+                name: Fra
+                icon: mdi:clock-start
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: grid
-                  columns: 2
-                  square: false
-                  cards:
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_tirsdag_fra
-                      name: Fra
-                      icon: mdi:clock-start
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_tirsdag_til
-                      name: Til
-                      icon: mdi:clock-end
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                - type: tile
-                  entity: input_datetime.itme_energikompas_plan_tirsdag_ladet_senest
-                  name: Ladet senest
-                  icon: mdi:battery-clock
-                  vertical: false
-                  tap_action:
-                    action: more-info
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_tirsdag_til
+                name: Til
+                icon: mdi:clock-end
+                vertical: false
+                tap_action:
+                  action: more-info
 
       #########################################################################
       # Wednesday
@@ -184,63 +142,46 @@ cards:
 
       - type: vertical-stack
         cards:
-
           - type: heading
             heading: Onsdag
-            heading_style: title
+            heading_style: subtitle
 
-          - type: tile
-            entity: input_boolean.itme_energikompas_plan_onsdag_aktiv
-            name: Aktiv
-            icon: mdi:calendar-check
-            vertical: false
-            features_position: inline
-            features:
-              - type: toggle
-
-          - type: conditional
-            conditions:
-              - condition: state
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
                 entity: input_boolean.itme_energikompas_plan_onsdag_aktiv
-                state: "on"
+                name: Aktiv
+                icon: mdi:calendar-check
+                vertical: false
+                features_position: inline
+                features:
+                  - type: toggle
 
-            card:
-              type: vertical-stack
-              cards:
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_onsdag_ladet_senest
+                name: Ladet senest
+                icon: mdi:battery-clock
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: heading
-                  heading: Tilgængelig
-                  heading_style: subtitle
-                  icon: mdi:car-clock
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_onsdag_fra
+                name: Fra
+                icon: mdi:clock-start
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: grid
-                  columns: 2
-                  square: false
-                  cards:
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_onsdag_fra
-                      name: Fra
-                      icon: mdi:clock-start
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_onsdag_til
-                      name: Til
-                      icon: mdi:clock-end
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                - type: tile
-                  entity: input_datetime.itme_energikompas_plan_onsdag_ladet_senest
-                  name: Ladet senest
-                  icon: mdi:battery-clock
-                  vertical: false
-                  tap_action:
-                    action: more-info
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_onsdag_til
+                name: Til
+                icon: mdi:clock-end
+                vertical: false
+                tap_action:
+                  action: more-info
 
       #########################################################################
       # Thursday
@@ -248,63 +189,46 @@ cards:
 
       - type: vertical-stack
         cards:
-
           - type: heading
             heading: Torsdag
-            heading_style: title
+            heading_style: subtitle
 
-          - type: tile
-            entity: input_boolean.itme_energikompas_plan_torsdag_aktiv
-            name: Aktiv
-            icon: mdi:calendar-check
-            vertical: false
-            features_position: inline
-            features:
-              - type: toggle
-
-          - type: conditional
-            conditions:
-              - condition: state
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
                 entity: input_boolean.itme_energikompas_plan_torsdag_aktiv
-                state: "on"
+                name: Aktiv
+                icon: mdi:calendar-check
+                vertical: false
+                features_position: inline
+                features:
+                  - type: toggle
 
-            card:
-              type: vertical-stack
-              cards:
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_torsdag_ladet_senest
+                name: Ladet senest
+                icon: mdi:battery-clock
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: heading
-                  heading: Tilgængelig
-                  heading_style: subtitle
-                  icon: mdi:car-clock
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_torsdag_fra
+                name: Fra
+                icon: mdi:clock-start
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: grid
-                  columns: 2
-                  square: false
-                  cards:
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_torsdag_fra
-                      name: Fra
-                      icon: mdi:clock-start
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_torsdag_til
-                      name: Til
-                      icon: mdi:clock-end
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                - type: tile
-                  entity: input_datetime.itme_energikompas_plan_torsdag_ladet_senest
-                  name: Ladet senest
-                  icon: mdi:battery-clock
-                  vertical: false
-                  tap_action:
-                    action: more-info
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_torsdag_til
+                name: Til
+                icon: mdi:clock-end
+                vertical: false
+                tap_action:
+                  action: more-info
 
       #########################################################################
       # Friday
@@ -312,63 +236,46 @@ cards:
 
       - type: vertical-stack
         cards:
-
           - type: heading
             heading: Fredag
-            heading_style: title
+            heading_style: subtitle
 
-          - type: tile
-            entity: input_boolean.itme_energikompas_plan_fredag_aktiv
-            name: Aktiv
-            icon: mdi:calendar-check
-            vertical: false
-            features_position: inline
-            features:
-              - type: toggle
-
-          - type: conditional
-            conditions:
-              - condition: state
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
                 entity: input_boolean.itme_energikompas_plan_fredag_aktiv
-                state: "on"
+                name: Aktiv
+                icon: mdi:calendar-check
+                vertical: false
+                features_position: inline
+                features:
+                  - type: toggle
 
-            card:
-              type: vertical-stack
-              cards:
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_fredag_ladet_senest
+                name: Ladet senest
+                icon: mdi:battery-clock
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: heading
-                  heading: Tilgængelig
-                  heading_style: subtitle
-                  icon: mdi:car-clock
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_fredag_fra
+                name: Fra
+                icon: mdi:clock-start
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: grid
-                  columns: 2
-                  square: false
-                  cards:
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_fredag_fra
-                      name: Fra
-                      icon: mdi:clock-start
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_fredag_til
-                      name: Til
-                      icon: mdi:clock-end
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                - type: tile
-                  entity: input_datetime.itme_energikompas_plan_fredag_ladet_senest
-                  name: Ladet senest
-                  icon: mdi:battery-clock
-                  vertical: false
-                  tap_action:
-                    action: more-info
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_fredag_til
+                name: Til
+                icon: mdi:clock-end
+                vertical: false
+                tap_action:
+                  action: more-info
 
       #########################################################################
       # Saturday
@@ -376,63 +283,46 @@ cards:
 
       - type: vertical-stack
         cards:
-
           - type: heading
             heading: Lørdag
-            heading_style: title
+            heading_style: subtitle
 
-          - type: tile
-            entity: input_boolean.itme_energikompas_plan_loerdag_aktiv
-            name: Aktiv
-            icon: mdi:calendar-check
-            vertical: false
-            features_position: inline
-            features:
-              - type: toggle
-
-          - type: conditional
-            conditions:
-              - condition: state
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
                 entity: input_boolean.itme_energikompas_plan_loerdag_aktiv
-                state: "on"
+                name: Aktiv
+                icon: mdi:calendar-check
+                vertical: false
+                features_position: inline
+                features:
+                  - type: toggle
 
-            card:
-              type: vertical-stack
-              cards:
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_loerdag_ladet_senest
+                name: Ladet senest
+                icon: mdi:battery-clock
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: heading
-                  heading: Tilgængelig
-                  heading_style: subtitle
-                  icon: mdi:car-clock
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_loerdag_fra
+                name: Fra
+                icon: mdi:clock-start
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: grid
-                  columns: 2
-                  square: false
-                  cards:
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_loerdag_fra
-                      name: Fra
-                      icon: mdi:clock-start
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_loerdag_til
-                      name: Til
-                      icon: mdi:clock-end
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                - type: tile
-                  entity: input_datetime.itme_energikompas_plan_loerdag_ladet_senest
-                  name: Ladet senest
-                  icon: mdi:battery-clock
-                  vertical: false
-                  tap_action:
-                    action: more-info
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_loerdag_til
+                name: Til
+                icon: mdi:clock-end
+                vertical: false
+                tap_action:
+                  action: more-info
 
       #########################################################################
       # Sunday
@@ -440,60 +330,43 @@ cards:
 
       - type: vertical-stack
         cards:
-
           - type: heading
             heading: Søndag
-            heading_style: title
+            heading_style: subtitle
 
-          - type: tile
-            entity: input_boolean.itme_energikompas_plan_soendag_aktiv
-            name: Aktiv
-            icon: mdi:calendar-check
-            vertical: false
-            features_position: inline
-            features:
-              - type: toggle
-
-          - type: conditional
-            conditions:
-              - condition: state
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
                 entity: input_boolean.itme_energikompas_plan_soendag_aktiv
-                state: "on"
+                name: Aktiv
+                icon: mdi:calendar-check
+                vertical: false
+                features_position: inline
+                features:
+                  - type: toggle
 
-            card:
-              type: vertical-stack
-              cards:
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_soendag_ladet_senest
+                name: Ladet senest
+                icon: mdi:battery-clock
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: heading
-                  heading: Tilgængelig
-                  heading_style: subtitle
-                  icon: mdi:car-clock
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_soendag_fra
+                name: Fra
+                icon: mdi:clock-start
+                vertical: false
+                tap_action:
+                  action: more-info
 
-                - type: grid
-                  columns: 2
-                  square: false
-                  cards:
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_soendag_fra
-                      name: Fra
-                      icon: mdi:clock-start
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                    - type: tile
-                      entity: input_datetime.itme_energikompas_plan_soendag_til
-                      name: Til
-                      icon: mdi:clock-end
-                      vertical: false
-                      tap_action:
-                        action: more-info
-
-                - type: tile
-                  entity: input_datetime.itme_energikompas_plan_soendag_ladet_senest
-                  name: Ladet senest
-                  icon: mdi:battery-clock
-                  vertical: false
-                  tap_action:
-                    action: more-info
+              - type: tile
+                entity: input_datetime.itme_energikompas_plan_soendag_til
+                name: Til
+                icon: mdi:clock-end
+                vertical: false
+                tap_action:
+                  action: more-info

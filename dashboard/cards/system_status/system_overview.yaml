@@ -2,19 +2,16 @@
 # ITME EnergiKompas – System Overview
 # -----------------------------------------------------------------------------
 # Purpose:
-#   Provides a readable operational overview using native Home Assistant cards.
-#
-# Notes:
-#   - No Markdown table is used.
-#   - No Wi-Fi or raw MQTT diagnostics are shown.
-#   - Only existing normalized ITME EnergiKompas entities are referenced.
+#   Provides a compact operational overview using normalized ITME EnergiKompas
+#   entities.
 #
 # Version:
-#   1.1.0
+#   1.2.0
 #
 # Change History:
 #   1.0.0 - Initial Markdown overview.
-#   1.1.0 - Rebuilt with native cards for reliable rendering.
+#   1.1.0 - Rebuilt with native cards.
+#   1.2.0 - Compact horizontal tile layout.
 ###############################################################################
 
 type: vertical-stack
@@ -35,12 +32,12 @@ cards:
         entity: sensor.itme_energikompas_last_measurement
         name: Seneste måling
         icon: mdi:clock-outline
-        vertical: true
+        vertical: false
         hide_state: false
 
       - type: tile
         entity: sensor.itme_energikompas_health_score
         name: Systemtilstand
         icon: mdi:shield-check-outline
-        vertical: true
+        vertical: false
         hide_state: false

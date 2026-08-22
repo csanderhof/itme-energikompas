@@ -42,616 +42,609 @@
 # =============================================================================
 
 - sensor:
-     - name: ITME EnergiKompas Version
-       default_entity_id: sensor.itme_energikompas_version
-       unique_id: itme_energikompas_version
-       state: "1.24.0"
-       icon: mdi:tag-outline
+    - name: ITME EnergiKompas Version
+      default_entity_id: sensor.itme_energikompas_version
+      unique_id: itme_energikompas_version
+      state: "1.24.0"
+      icon: mdi:tag-outline
 
-     - name: "ITME EnergiKompas Beregnet Målerstand"
-       unique_id: itme_energikompas_calculated_meter_reading
-       state: >
-         {% set start = states('input_number.itme_energikompas_startmaalerstand') | float(0) %}
-         {% set energy = states('sensor.itme_energikompas_beregnet_energiforbrug') | float(0) %}
-         {{ (start + energy) | round(3) }}
-       unit_of_measurement: "kWh"
-       device_class: energy
-       state_class: total_increasing
-       icon: mdi:meter-electric
+    - name: "ITME EnergiKompas Beregnet Målerstand"
+      unique_id: itme_energikompas_calculated_meter_reading
+      state: >
+        {% set start = states('input_number.itme_energikompas_startmaalerstand') | float(0) %}
+        {% set energy = states('sensor.itme_energikompas_beregnet_energiforbrug') | float(0) %}
+        {{ (start + energy) | round(3) }}
+      unit_of_measurement: "kWh"
+      device_class: energy
+      state_class: total_increasing
+      icon: mdi:meter-electric
 
-     - name: "ITME EnergiKompas Kalibreringsafvigelse"
-       unique_id: itme_energikompas_calibration_error
-       state: >
-         {% set physical = states('input_number.itme_energikompas_fysisk_maaleraflaesning') | float(0) %}
-         {% set calculated = states('sensor.itme_energikompas_beregnet_malerstand') | float(0) %}
-         {{ (physical - calculated) | round(3) }}
-       unit_of_measurement: "kWh"
-       icon: mdi:scale-balance
+    - name: "ITME EnergiKompas Kalibreringsafvigelse"
+      unique_id: itme_energikompas_calibration_error
+      state: >
+        {% set physical = states('input_number.itme_energikompas_fysisk_maaleraflaesning') | float(0) %}
+        {% set calculated = states('sensor.itme_energikompas_beregnet_malerstand') | float(0) %}
+        {{ (physical - calculated) | round(3) }}
+      unit_of_measurement: "kWh"
+      icon: mdi:scale-balance
 
+    - name: "ITME EnergiKompas Aktuel Nettarif"
+      unique_id: itme_energikompas_current_grid_tariff
+      unit_of_measurement: "kr/kWh"
+      state: >
+        {% set month = now().month %}
+        {% set hour = now().hour %}
 
-     - name: "ITME EnergiKompas Aktuel Nettarif"
-       unique_id: itme_energikompas_current_grid_tariff
-       unit_of_measurement: "kr/kWh"
-       state: >
-         {% set month = now().month %}
-         {% set hour = now().hour %}
+        {% if hour < 6 %}
+          {{ states('input_number.itme_energikompas_nettarif_lavlast') }}
 
-         {% if hour < 6 %}
-           {{ states('input_number.itme_energikompas_nettarif_lavlast') }}
+        {% elif hour < 17 %}
+          {% if month >= 4 and month <= 9 %}
+            {{ states('input_number.itme_energikompas_nettarif_sommer_hojlast') }}
+          {% else %}
+            {{ states('input_number.itme_energikompas_nettarif_vinter_hojlast') }}
+          {% endif %}
 
-         {% elif hour < 17 %}
-           {% if month >= 4 and month <= 9 %}
-             {{ states('input_number.itme_energikompas_nettarif_sommer_hojlast') }}
-           {% else %}
-             {{ states('input_number.itme_energikompas_nettarif_vinter_hojlast') }}
-           {% endif %}
+        {% elif hour < 21 %}
+          {% if month >= 4 and month <= 9 %}
+            {{ states('input_number.itme_energikompas_nettarif_sommer_spidslast') }}
+          {% else %}
+            {{ states('input_number.itme_energikompas_nettarif_vinter_spidslast') }}
+          {% endif %}
 
-         {% elif hour < 21 %}
-           {% if month >= 4 and month <= 9 %}
-             {{ states('input_number.itme_energikompas_nettarif_sommer_spidslast') }}
-           {% else %}
-             {{ states('input_number.itme_energikompas_nettarif_vinter_spidslast') }}
-           {% endif %}
+        {% else %}
+          {% if month >= 4 and month <= 9 %}
+            {{ states('input_number.itme_energikompas_nettarif_sommer_hojlast') }}
+          {% else %}
+            {{ states('input_number.itme_energikompas_nettarif_vinter_hojlast') }}
+          {% endif %}
+        {% endif %}
 
-         {% else %}
-           {% if month >= 4 and month <= 9 %}
-             {{ states('input_number.itme_energikompas_nettarif_sommer_hojlast') }}
-           {% else %}
-             {{ states('input_number.itme_energikompas_nettarif_vinter_hojlast') }}
-           {% endif %}
-         {% endif %}
+    - name: "ITME EnergiKompas Aktuel Nettarif Ekskl Moms"
+      unique_id: itme_energikompas_current_grid_tariff_ex_vat
+      state: >
+        {% set tariff = states('sensor.itme_energikompas_aktuel_nettarif') | float(0) %}
+        {{ (tariff / 1.25) | round(5) }}
+      availability: >
+        {{ states('sensor.itme_energikompas_aktuel_nettarif')
+           not in ['unknown', 'unavailable', 'none', ''] }}
+      unit_of_measurement: "kr/kWh"
+      state_class: measurement
+      icon: mdi:transmission-tower
 
-     - name: "ITME EnergiKompas Aktuel Nettarif Ekskl Moms"
-       unique_id: itme_energikompas_current_grid_tariff_ex_vat
-       state: >
-         {% set tariff = states('sensor.itme_energikompas_aktuel_nettarif') | float(0) %}
-         {{ (tariff / 1.25) | round(5) }}
-       availability: >
-         {{ states('sensor.itme_energikompas_aktuel_nettarif')
-            not in ['unknown', 'unavailable', 'none', ''] }}
-       unit_of_measurement: "kr/kWh"
-       state_class: measurement
-       icon: mdi:transmission-tower
-
-     - name: "ITME EnergiKompas Transportpris Ekskl Moms"
-       unique_id: itme_energikompas_transport_price_ex_vat
-       state: >
-         {% set local =
-           states('sensor.itme_energikompas_aktuel_nettarif_ekskl_moms') | float(0) %}
-         {% set energinet =
-           states('input_number.itme_energikompas_energinet_tarif') | float(0) %}
-         {{ (local + energinet) | round(5) }}
-       availability: >
-         {{ states('sensor.itme_energikompas_aktuel_nettarif_ekskl_moms')
-              not in ['unknown', 'unavailable', 'none', '']
-            and states('input_number.itme_energikompas_energinet_tarif')
-              not in ['unknown', 'unavailable', 'none', ''] }}
-       unit_of_measurement: "kr/kWh"
-       state_class: measurement
-       icon: mdi:transmission-tower-export
-
-     - name: "ITME EnergiKompas Spotpris Kvarter"
-       unique_id: itme_energikompas_spot_price_quarter
-       state: >
-         {% set source =
-           states('input_text.itme_energikompas_nordpool_current_price_source') | trim
-         %}
-         {{ states(source) | float(0) | round(5) }}
-
-       availability: >
-         {% set source =
-           states('input_text.itme_energikompas_nordpool_current_price_source') | trim
-         %}
-         {{
-           source not in ['', 'unknown', 'unavailable']
-           and states(source) not in ['unknown', 'unavailable', 'none', '']
-         }}
-       unit_of_measurement: "kr/kWh"
-       state_class: measurement
-       icon: mdi:clock-fast
-
-     - name: "ITME EnergiKompas Valgt Spotpris"
-       unique_id: itme_energikompas_selected_spot_price
-       state: >
-         {% set model = states('input_select.itme_energikompas_prisberegningsmodel') %}
-
-         {% if model == 'Time' %}
-           {{ states('sensor.itme_energikompas_spotpris_time') | float(0) | round(5) }}
-         {% else %}
-           {{ states('sensor.itme_energikompas_spotpris_kvarter') | float(0) | round(5) }}
-         {% endif %}
-       availability: >
-         {% set model = states('input_select.itme_energikompas_prisberegningsmodel') %}
-
-         {% if model == 'Time' %}
-           {{ states('sensor.itme_energikompas_spotpris_time')
-              not in ['unknown', 'unavailable', 'none', ''] }}
-         {% elif model == 'Kvarter' %}
-           {{ states('sensor.itme_energikompas_spotpris_kvarter')
-              not in ['unknown', 'unavailable', 'none', ''] }}
-         {% else %}
-           {{ false }}
-         {% endif %}
-       unit_of_measurement: "kr/kWh"
-       state_class: measurement
-       icon: mdi:swap-horizontal
-
-     - name: "ITME EnergiKompas Pris Ekskl Moms"
-       unique_id: itme_energikompas_price_ex_vat
-
-       state: >
-         {% set spot =
-           states('sensor.itme_energikompas_valgt_spotpris') | float(0) %}
-         {% set supplier =
-           states('input_number.itme_energikompas_energiselskab_tillaeg') | float(0) %}
-         {% set transport =
-           states('sensor.itme_energikompas_transportpris_ekskl_moms') | float(0) %}
-         {% set tax =
-           states('input_number.itme_energikompas_elafgift') | float(0) %}
-
-         {{ (spot + supplier + transport + tax) | round(5) }}
-
-       availability: >
-         {{
-           states('sensor.itme_energikompas_valgt_spotpris')
-             not in ['unknown','unavailable','none','']
-           and
-           states('sensor.itme_energikompas_transportpris_ekskl_moms')
-             not in ['unknown','unavailable','none','']
-           and
-           states('input_number.itme_energikompas_energiselskab_tillaeg')
-             not in ['unknown','unavailable','none','']
-           and
-           states('input_number.itme_energikompas_elafgift')
-             not in ['unknown','unavailable','none','']
-         }}
-
-       unit_of_measurement: "kr/kWh"
-       state_class: measurement
-       icon: mdi:cash-minus
-
-     - name: "ITME EnergiKompas Moms"
-       unique_id: itme_energikompas_vat
-
-       state: >
-         {% set price_ex_vat =
-           states('sensor.itme_energikompas_pris_ekskl_moms') | float(0) %}
-
-         {{ (price_ex_vat * 0.25) | round(5) }}
-
-       availability: >
-         {{ states('sensor.itme_energikompas_pris_ekskl_moms')
-            not in ['unknown', 'unavailable', 'none', ''] }}
-
-       unit_of_measurement: "kr/kWh"
-       state_class: measurement
-       icon: mdi:percent-outline
-
-     - name: "ITME EnergiKompas Aktuel Elpris"
-       unique_id: itme_energikompas_current_price
-
-       state: >
-         {% set ex_vat =
-           states('sensor.itme_energikompas_pris_ekskl_moms') | float(0) %}
-         {% set vat =
-           states('sensor.itme_energikompas_moms') | float(0) %}
-
-         {{ (ex_vat + vat) | round(5) }}
-
-       availability: >
-         {{
-           states('sensor.itme_energikompas_pris_ekskl_moms')
-             not in ['unknown','unavailable','none','']
-           and
-           states('sensor.itme_energikompas_moms')
-             not in ['unknown','unavailable','none','']
-         }}
-
-       unit_of_measurement: "kr/kWh"
-       state_class: measurement
-       icon: mdi:cash
-
-     - name: "ITME EnergiKompas Aktuel Elpris Øre"
-       unique_id: itme_energikompas_current_price_ore
-
-       state: >
-         {% set price =
-           states('sensor.itme_energikompas_aktuel_elpris') | float(0) %}
-         {{ (price * 100) | round(2) }}
-
-       availability: >
-         {{ states('sensor.itme_energikompas_aktuel_elpris')
-            not in ['unknown', 'unavailable', 'none', ''] }}
-
-       unit_of_measurement: "øre/kWh"
-       state_class: measurement
-       icon: mdi:cash-100
-
-
-     - name: "ITME EnergiKompas Prisniveau"
-       unique_id: itme_energikompas_price_level
-
-       state: >
-         {% set price =
-           states('sensor.itme_energikompas_aktuel_elpris') | float(0) %}
-
-         {% if price < 1 %}
-           Billig
-         {% elif price < 2 %}
-           Normal
-         {% else %}
-           Dyr
-         {% endif %}
-
-       availability: >
-         {{ states('sensor.itme_energikompas_aktuel_elpris')
-            not in ['unknown', 'unavailable', 'none', ''] }}
-
-       icon: >
-         {% set price =
-           states('sensor.itme_energikompas_aktuel_elpris') | float(0) %}
-
-         {% if price < 1 %}
-           mdi:cash-check
-         {% elif price < 2 %}
-           mdi:cash
-         {% else %}
-           mdi:cash-alert
-         {% endif %}
-
-     - name: "ITME EnergiKompas Advarsel"
-       unique_id: itme_energikompas_warning
-
-       state: >
-         {% set price_level =
-           states('sensor.itme_energikompas_prisniveau') %}
-
-         {% set load_level =
-           states('sensor.itme_energikompas_belastningsniveau') %}
-
-         {% set expensive =
-           price_level == 'Dyr' %}
-
-         {% set high_load =
-           load_level in ['Høj', 'Meget høj', 'Kritisk'] %}
-
-         {% if expensive and high_load %}
-           Kritisk
-         {% elif expensive %}
-           Dyr elpris
-         {% elif high_load %}
-           Høj belastning
-         {% else %}
-           Ingen advarsel
-         {% endif %}
-
-       availability: >
-         {{
-           states('sensor.itme_energikompas_prisniveau')
+    - name: "ITME EnergiKompas Transportpris Ekskl Moms"
+      unique_id: itme_energikompas_transport_price_ex_vat
+      state: >
+        {% set local =
+          states('sensor.itme_energikompas_aktuel_nettarif_ekskl_moms') | float(0) %}
+        {% set energinet =
+          states('input_number.itme_energikompas_energinet_tarif') | float(0) %}
+        {{ (local + energinet) | round(5) }}
+      availability: >
+        {{ states('sensor.itme_energikompas_aktuel_nettarif_ekskl_moms')
              not in ['unknown', 'unavailable', 'none', '']
-           and
-           states('sensor.itme_energikompas_belastningsniveau')
-             not in ['unknown', 'unavailable', 'none', '']
-         }}
+           and states('input_number.itme_energikompas_energinet_tarif')
+             not in ['unknown', 'unavailable', 'none', ''] }}
+      unit_of_measurement: "kr/kWh"
+      state_class: measurement
+      icon: mdi:transmission-tower-export
 
-       icon: >
-         {% set price_level =
-           states('sensor.itme_energikompas_prisniveau') %}
+    - name: "ITME EnergiKompas Spotpris Kvarter"
+      unique_id: itme_energikompas_spot_price_quarter
+      state: >
+        {% set source =
+          states('input_text.itme_energikompas_nordpool_current_price_source') | trim
+        %}
+        {{ states(source) | float(0) | round(5) }}
 
-         {% set load_level =
-           states('sensor.itme_energikompas_belastningsniveau') %}
+      availability: >
+        {% set source =
+          states('input_text.itme_energikompas_nordpool_current_price_source') | trim
+        %}
+        {{
+          source not in ['', 'unknown', 'unavailable']
+          and states(source) not in ['unknown', 'unavailable', 'none', '']
+        }}
+      unit_of_measurement: "kr/kWh"
+      state_class: measurement
+      icon: mdi:clock-fast
 
-         {% set expensive =
-           price_level == 'Dyr' %}
+    - name: "ITME EnergiKompas Valgt Spotpris"
+      unique_id: itme_energikompas_selected_spot_price
+      state: >
+        {% set model = states('input_select.itme_energikompas_prisberegningsmodel') %}
 
-         {% set high_load =
-           load_level in ['Høj', 'Meget høj'] %}
+        {% if model == 'Time' %}
+          {{ states('sensor.itme_energikompas_spotpris_time') | float(0) | round(5) }}
+        {% else %}
+          {{ states('sensor.itme_energikompas_spotpris_kvarter') | float(0) | round(5) }}
+        {% endif %}
+      availability: >
+        {% set model = states('input_select.itme_energikompas_prisberegningsmodel') %}
 
-         {% if expensive and high_load %}
-           mdi:alert-octagon
-         {% elif expensive %}
-           mdi:currency-usd-off
-         {% elif high_load %}
-           mdi:lightning-bolt
-         {% else %}
-           mdi:check-circle
-         {% endif %}
+        {% if model == 'Time' %}
+          {{ states('sensor.itme_energikompas_spotpris_time')
+             not in ['unknown', 'unavailable', 'none', ''] }}
+        {% elif model == 'Kvarter' %}
+          {{ states('sensor.itme_energikompas_spotpris_kvarter')
+             not in ['unknown', 'unavailable', 'none', ''] }}
+        {% else %}
+          {{ false }}
+        {% endif %}
+      unit_of_measurement: "kr/kWh"
+      state_class: measurement
+      icon: mdi:swap-horizontal
 
-     - name: "ITME EnergiKompas Elbil Anbefaling"
-       unique_id: itme_energikompas_ev_charging_recommendation
+    - name: "ITME EnergiKompas Pris Ekskl Moms"
+      unique_id: itme_energikompas_price_ex_vat
 
-       state: >
-         {% set price_level =
-           states('sensor.itme_energikompas_prisniveau') %}
+      state: >
+        {% set spot =
+          states('sensor.itme_energikompas_valgt_spotpris') | float(0) %}
+        {% set supplier =
+          states('input_number.itme_energikompas_energiselskab_tillaeg') | float(0) %}
+        {% set transport =
+          states('sensor.itme_energikompas_transportpris_ekskl_moms') | float(0) %}
+        {% set tax =
+          states('input_number.itme_energikompas_elafgift') | float(0) %}
 
-         {% set load_level =
-           states('sensor.itme_energikompas_belastningsniveau') %}
+        {{ (spot + supplier + transport + tax) | round(5) }}
 
-         {% set acceptable_load =
-           load_level in ['Standby', 'Normal'] %}
+      availability: >
+        {{
+          states('sensor.itme_energikompas_valgt_spotpris')
+            not in ['unknown','unavailable','none','']
+          and
+          states('sensor.itme_energikompas_transportpris_ekskl_moms')
+            not in ['unknown','unavailable','none','']
+          and
+          states('input_number.itme_energikompas_energiselskab_tillaeg')
+            not in ['unknown','unavailable','none','']
+          and
+          states('input_number.itme_energikompas_elafgift')
+            not in ['unknown','unavailable','none','']
+        }}
 
-         {% if price_level == 'Billig' and acceptable_load %}
-           Oplad bilen nu
-         {% elif price_level == 'Billig' %}
-           Billig strøm – men høj belastning
-         {% elif price_level == 'Normal' and acceptable_load %}
-           Opladning kan vente
-         {% elif price_level == 'Normal' %}
-           Vent med opladning
-         {% else %}
-           Vent – strømmen er dyr
-         {% endif %}
+      unit_of_measurement: "kr/kWh"
+      state_class: measurement
+      icon: mdi:cash-minus
 
-       availability: >
-         {{
-           states('sensor.itme_energikompas_prisniveau')
-             not in ['unknown', 'unavailable', 'none', '']
-           and
-           states('sensor.itme_energikompas_belastningsniveau')
-             not in ['unknown', 'unavailable', 'none', '']
-         }}
+    - name: "ITME EnergiKompas Moms"
+      unique_id: itme_energikompas_vat
 
-       icon: >
-         {% set price_level =
-           states('sensor.itme_energikompas_prisniveau') %}
+      state: >
+        {% set price_ex_vat =
+          states('sensor.itme_energikompas_pris_ekskl_moms') | float(0) %}
 
-         {% set load_level =
-           states('sensor.itme_energikompas_belastningsniveau') %}
+        {{ (price_ex_vat * 0.25) | round(5) }}
 
-         {% set acceptable_load =
-           load_level in ['Lav', 'Normal'] %}
+      availability: >
+        {{ states('sensor.itme_energikompas_pris_ekskl_moms')
+           not in ['unknown', 'unavailable', 'none', ''] }}
 
-         {% if price_level == 'Billig' and acceptable_load %}
-           mdi:car-electric
-         {% elif price_level == 'Billig' %}
-           mdi:car-electric-outline
-         {% elif price_level == 'Dyr' %}
-           mdi:car-clock
-         {% else %}
-           mdi:ev-station
-         {% endif %}
+      unit_of_measurement: "kr/kWh"
+      state_class: measurement
+      icon: mdi:percent-outline
+
+    - name: "ITME EnergiKompas Aktuel Elpris"
+      unique_id: itme_energikompas_current_price
+
+      state: >
+        {% set ex_vat =
+          states('sensor.itme_energikompas_pris_ekskl_moms') | float(0) %}
+        {% set vat =
+          states('sensor.itme_energikompas_moms') | float(0) %}
+
+        {{ (ex_vat + vat) | round(5) }}
+
+      availability: >
+        {{
+          states('sensor.itme_energikompas_pris_ekskl_moms')
+            not in ['unknown','unavailable','none','']
+          and
+          states('sensor.itme_energikompas_moms')
+            not in ['unknown','unavailable','none','']
+        }}
+
+      unit_of_measurement: "kr/kWh"
+      state_class: measurement
+      icon: mdi:cash
+
+    - name: "ITME EnergiKompas Aktuel Elpris Øre"
+      unique_id: itme_energikompas_current_price_ore
+
+      state: >
+        {% set price =
+          states('sensor.itme_energikompas_aktuel_elpris') | float(0) %}
+        {{ (price * 100) | round(2) }}
+
+      availability: >
+        {{ states('sensor.itme_energikompas_aktuel_elpris')
+           not in ['unknown', 'unavailable', 'none', ''] }}
+
+      unit_of_measurement: "øre/kWh"
+      state_class: measurement
+      icon: mdi:cash-100
+
+    - name: "ITME EnergiKompas Prisniveau"
+      unique_id: itme_energikompas_price_level
+
+      state: >
+        {% set price =
+          states('sensor.itme_energikompas_aktuel_elpris') | float(0) %}
+
+        {% if price < 1 %}
+          Billig
+        {% elif price < 2 %}
+          Normal
+        {% else %}
+          Dyr
+        {% endif %}
+
+      availability: >
+        {{ states('sensor.itme_energikompas_aktuel_elpris')
+           not in ['unknown', 'unavailable', 'none', ''] }}
+
+      icon: >
+        {% set price =
+          states('sensor.itme_energikompas_aktuel_elpris') | float(0) %}
+
+        {% if price < 1 %}
+          mdi:cash-check
+        {% elif price < 2 %}
+          mdi:cash
+        {% else %}
+          mdi:cash-alert
+        {% endif %}
+
+    - name: "ITME EnergiKompas Advarsel"
+      unique_id: itme_energikompas_warning
+
+      state: >
+        {% set price_level =
+          states('sensor.itme_energikompas_prisniveau') %}
+
+        {% set load_level =
+          states('sensor.itme_energikompas_belastningsniveau') %}
+
+        {% set expensive =
+          price_level == 'Dyr' %}
+
+        {% set high_load =
+          load_level in ['Høj', 'Meget høj', 'Kritisk'] %}
+
+        {% if expensive and high_load %}
+          Kritisk
+        {% elif expensive %}
+          Dyr elpris
+        {% elif high_load %}
+          Høj belastning
+        {% else %}
+          Ingen advarsel
+        {% endif %}
+
+      availability: >
+        {{
+          states('sensor.itme_energikompas_prisniveau')
+            not in ['unknown', 'unavailable', 'none', '']
+          and
+          states('sensor.itme_energikompas_belastningsniveau')
+            not in ['unknown', 'unavailable', 'none', '']
+        }}
+
+      icon: >
+        {% set price_level =
+          states('sensor.itme_energikompas_prisniveau') %}
+
+        {% set load_level =
+          states('sensor.itme_energikompas_belastningsniveau') %}
+
+        {% set expensive =
+          price_level == 'Dyr' %}
+
+        {% set high_load =
+          load_level in ['Høj', 'Meget høj'] %}
+
+        {% if expensive and high_load %}
+          mdi:alert-octagon
+        {% elif expensive %}
+          mdi:currency-usd-off
+        {% elif high_load %}
+          mdi:lightning-bolt
+        {% else %}
+          mdi:check-circle
+        {% endif %}
+
+    - name: "ITME EnergiKompas Elbil Anbefaling"
+      unique_id: itme_energikompas_ev_charging_recommendation
+
+      state: >
+        {% set price_level =
+          states('sensor.itme_energikompas_prisniveau') %}
+
+        {% set load_level =
+          states('sensor.itme_energikompas_belastningsniveau') %}
+
+        {% set acceptable_load =
+          load_level in ['Standby', 'Normal'] %}
+
+        {% if price_level == 'Billig' and acceptable_load %}
+          Oplad bilen nu
+        {% elif price_level == 'Billig' %}
+          Billig strøm – men høj belastning
+        {% elif price_level == 'Normal' and acceptable_load %}
+          Opladning kan vente
+        {% elif price_level == 'Normal' %}
+          Vent med opladning
+        {% else %}
+          Vent – strømmen er dyr
+        {% endif %}
+
+      availability: >
+        {{
+          states('sensor.itme_energikompas_prisniveau')
+            not in ['unknown', 'unavailable', 'none', '']
+          and
+          states('sensor.itme_energikompas_belastningsniveau')
+            not in ['unknown', 'unavailable', 'none', '']
+        }}
+
+      icon: >
+        {% set price_level =
+          states('sensor.itme_energikompas_prisniveau') %}
+
+        {% set load_level =
+          states('sensor.itme_energikompas_belastningsniveau') %}
+
+        {% set acceptable_load =
+          load_level in ['Lav', 'Normal'] %}
+
+        {% if price_level == 'Billig' and acceptable_load %}
+          mdi:car-electric
+        {% elif price_level == 'Billig' %}
+          mdi:car-electric-outline
+        {% elif price_level == 'Dyr' %}
+          mdi:car-clock
+        {% else %}
+          mdi:ev-station
+        {% endif %}
 
     #ITME EnergiKompas Communication Score til Health score v. 1.0
-     - name: ITME EnergiKompas Communication Score
-       unique_id: itme_energikompas_communication_score
-       icon: mdi:access-point-network
-       unit_of_measurement: "point"
-       state: >
-         {% set online = is_state('binary_sensor.itme_energikompas_online', 'on') %}
-         {% set last_measurement = states('sensor.itme_energikompas_last_measurement') %}
-         {% set wifi = states('sensor.itme_energikompas_wifi_signal') | float(-100) %}
+    - name: ITME EnergiKompas Communication Score
+      unique_id: itme_energikompas_communication_score
+      icon: mdi:access-point-network
+      unit_of_measurement: "point"
+      state: >
+        {% set online = is_state('binary_sensor.itme_energikompas_online', 'on') %}
+        {% set last_measurement = states('sensor.itme_energikompas_last_measurement') %}
+        {% set wifi = states('sensor.itme_energikompas_wifi_signal') | float(-100) %}
 
-         {% set online_points = 15 if online else 0 %}
+        {% set online_points = 15 if online else 0 %}
 
-         {% if last_measurement not in ['unknown', 'unavailable', 'none', ''] %}
-           {% set age_seconds =
-             (as_timestamp(now()) - as_timestamp(last_measurement, 0))
-           %}
-           {% if age_seconds <= 120 %}
-             {% set freshness_points = 15 %}
-           {% elif age_seconds <= 300 %}
-             {% set freshness_points = 10 %}
-           {% elif age_seconds <= 900 %}
-             {% set freshness_points = 5 %}
-           {% else %}
-             {% set freshness_points = 0 %}
-           {% endif %}
-         {% else %}
-           {% set freshness_points = 0 %}
-         {% endif %}
+        {% if last_measurement not in ['unknown', 'unavailable', 'none', ''] %}
+          {% set age_seconds =
+            (as_timestamp(now()) - as_timestamp(last_measurement, 0))
+          %}
+          {% if age_seconds <= 120 %}
+            {% set freshness_points = 15 %}
+          {% elif age_seconds <= 300 %}
+            {% set freshness_points = 10 %}
+          {% elif age_seconds <= 900 %}
+            {% set freshness_points = 5 %}
+          {% else %}
+            {% set freshness_points = 0 %}
+          {% endif %}
+        {% else %}
+          {% set freshness_points = 0 %}
+        {% endif %}
 
-         {% if wifi >= -67 %}
-           {% set wifi_points = 5 %}
-         {% elif wifi >= -75 %}
-           {% set wifi_points = 4 %}
-         {% elif wifi >= -80 %}
-           {% set wifi_points = 2 %}
-         {% else %}
-           {% set wifi_points = 0 %}
-         {% endif %}
+        {% if wifi >= -67 %}
+          {% set wifi_points = 5 %}
+        {% elif wifi >= -75 %}
+          {% set wifi_points = 4 %}
+        {% elif wifi >= -80 %}
+          {% set wifi_points = 2 %}
+        {% else %}
+          {% set wifi_points = 0 %}
+        {% endif %}
 
-         {{ online_points + freshness_points + wifi_points }}
+        {{ online_points + freshness_points + wifi_points }}
 
       #ITME EnergiKompas Data Quality Score til Health score v. 1.0
-     - name: ITME EnergiKompas Data Quality Score
-       unique_id: itme_energikompas_data_quality_score
-       icon: mdi:database-check
-       unit_of_measurement: "point"
-       state: >
-         {% set power = states('sensor.itme_energikompas_aktuelt_effektforbrug') %}
-         {% set meter = states('sensor.itme_energikompas_beregnet_malerstand') %}
-         {% set last = states('sensor.itme_energikompas_last_measurement') %}
+    - name: ITME EnergiKompas Data Quality Score
+      unique_id: itme_energikompas_data_quality_score
+      icon: mdi:database-check
+      unit_of_measurement: "point"
+      state: >
+        {% set power = states('sensor.itme_energikompas_aktuelt_effektforbrug') %}
+        {% set meter = states('sensor.itme_energikompas_beregnet_malerstand') %}
+        {% set last = states('sensor.itme_energikompas_last_measurement') %}
 
-         {% set score = namespace(value=0) %}
+        {% set score = namespace(value=0) %}
 
-         {# Målerstand #}
-         {% if meter not in ['unknown','unavailable','none',''] %}
-           {% set score.value = score.value + 15 %}
-         {% endif %}
+        {# Målerstand #}
+        {% if meter not in ['unknown','unavailable','none',''] %}
+          {% set score.value = score.value + 15 %}
+        {% endif %}
 
-         {# Aktuelt effektforbrug #}
-         {% if power not in ['unknown','unavailable','none',''] %}
-           {% set score.value = score.value + 10 %}
-         {% endif %}
+        {# Aktuelt effektforbrug #}
+        {% if power not in ['unknown','unavailable','none',''] %}
+          {% set score.value = score.value + 10 %}
+        {% endif %}
 
-         {# Sidste datapakke #}
-         {% if last not in ['unknown','unavailable','none',''] %}
-           {% set score.value = score.value + 10 %}
-         {% endif %}
+        {# Sidste datapakke #}
+        {% if last not in ['unknown','unavailable','none',''] %}
+          {% set score.value = score.value + 10 %}
+        {% endif %}
 
-         {{ score.value }}
-     #ITME EnergiKompas Total  Score til Health score v. 1.0
-     - name: ITME EnergiKompas Health Score
-       unique_id: itme_energikompas_health_score
-       icon: mdi:heart-pulse
-       unit_of_measurement: "%"
-       state_class: measurement
+        {{ score.value }}
+    #ITME EnergiKompas Total  Score til Health score v. 1.0
+    - name: ITME EnergiKompas Health Score
+      unique_id: itme_energikompas_health_score
+      icon: mdi:heart-pulse
+      unit_of_measurement: "%"
+      state_class: measurement
 
-       availability: >
-         {{
-           states('sensor.itme_energikompas_communication_score')
-             not in ['unknown', 'unavailable', 'none', '']
-           and
-           states('sensor.itme_energikompas_data_quality_score')
-             not in ['unknown', 'unavailable', 'none', '']
-         }}
+      availability: >
+        {{
+          states('sensor.itme_energikompas_communication_score')
+            not in ['unknown', 'unavailable', 'none', '']
+          and
+          states('sensor.itme_energikompas_data_quality_score')
+            not in ['unknown', 'unavailable', 'none', '']
+        }}
 
-       state: >
-         {% set communication =
-           states('sensor.itme_energikompas_communication_score') | float(0)
-         %}
-         {% set data_quality =
-           states('sensor.itme_energikompas_data_quality_score') | float(0)
-         %}
+      state: >
+        {% set communication =
+          states('sensor.itme_energikompas_communication_score') | float(0)
+        %}
+        {% set data_quality =
+          states('sensor.itme_energikompas_data_quality_score') | float(0)
+        %}
 
-         {% set earned_points = communication + data_quality %}
-         {% set maximum_points = 70 %}
+        {% set earned_points = communication + data_quality %}
+        {% set maximum_points = 70 %}
 
-         {{ ((earned_points / maximum_points) * 100) | round(0) }}
+        {{ ((earned_points / maximum_points) * 100) | round(0) }}
 
-       attributes:
-         status: >
-           {% set communication =
-             states('sensor.itme_energikompas_communication_score') | float(0)
-           %}
-           {% set data_quality =
-             states('sensor.itme_energikompas_data_quality_score') | float(0)
-           %}
-           {% set score =
-             ((communication + data_quality) / 70 * 100)
-           %}
+      attributes:
+        status: >
+          {% set communication =
+            states('sensor.itme_energikompas_communication_score') | float(0)
+          %}
+          {% set data_quality =
+            states('sensor.itme_energikompas_data_quality_score') | float(0)
+          %}
+          {% set score =
+            ((communication + data_quality) / 70 * 100)
+          %}
 
-           {% if score >= 95 %}
-             Fremragende
-           {% elif score >= 85 %}
-             God
-           {% elif score >= 70 %}
-             Acceptabel
-           {% elif score >= 50 %}
-             Advarsel
-           {% else %}
-             Kritisk
-           {% endif %}
+          {% if score >= 95 %}
+            Fremragende
+          {% elif score >= 85 %}
+            God
+          {% elif score >= 70 %}
+            Acceptabel
+          {% elif score >= 50 %}
+            Advarsel
+          {% else %}
+            Kritisk
+          {% endif %}
 
-         communication_score: >
-           {{ states('sensor.itme_energikompas_communication_score') | int(0) }}
+        communication_score: >
+          {{ states('sensor.itme_energikompas_communication_score') | int(0) }}
 
-         communication_maximum: 35
+        communication_maximum: 35
 
-         data_quality_score: >
-           {{ states('sensor.itme_energikompas_data_quality_score') | int(0) }}
+        data_quality_score: >
+          {{ states('sensor.itme_energikompas_data_quality_score') | int(0) }}
 
-         data_quality_maximum: 35
+        data_quality_maximum: 35
 
-         earned_points: >
-           {{
-             states('sensor.itme_energikompas_communication_score') | int(0)
-             +
-             states('sensor.itme_energikompas_data_quality_score') | int(0)
-           }}
+        earned_points: >
+          {{
+            states('sensor.itme_energikompas_communication_score') | int(0)
+            +
+            states('sensor.itme_energikompas_data_quality_score') | int(0)
+          }}
 
-         maximum_points: 70
+        maximum_points: 70
 
-         health_score_version: "1.0"
+        health_score_version: "1.0"
 
       #########################################################################
       # Load Classification
       #########################################################################
 
-     - name: ITME EnergiKompas Belastningsniveau
-       unique_id: itme_energikompas_load_level
+    - name: ITME EnergiKompas Belastningsniveau
+      unique_id: itme_energikompas_load_level
 
-       icon: >
-         {% set p = states('sensor.itme_energikompas_aktuelt_effektforbrug')|float(0) %}
+      icon: >
+        {% set p = states('sensor.itme_energikompas_aktuelt_effektforbrug')|float(0) %}
 
-         {% if p < 500 %}
-           mdi:power-sleep
-         {% elif p < 2000 %}
-           mdi:home-lightning-bolt
-         {% elif p < 5000 %}
-           mdi:flash
-         {% elif p < 8000 %}
-           mdi:lightning-bolt
-         {% else %}
-           mdi:alert
-         {% endif %}
+        {% if p < 500 %}
+          mdi:power-sleep
+        {% elif p < 2000 %}
+          mdi:home-lightning-bolt
+        {% elif p < 5000 %}
+          mdi:flash
+        {% elif p < 8000 %}
+          mdi:lightning-bolt
+        {% else %}
+          mdi:alert
+        {% endif %}
 
-       state: >
-         {% set p = states('sensor.itme_energikompas_aktuelt_effektforbrug')|float(0) %}
+      state: >
+        {% set p = states('sensor.itme_energikompas_aktuelt_effektforbrug')|float(0) %}
 
-         {% if p < 500 %}
-           Standby
+        {% if p < 500 %}
+          Standby
 
-         {% elif p < 2000 %}
-           Normal
+        {% elif p < 2000 %}
+          Normal
 
-         {% elif p < 5000 %}
-           Høj
+        {% elif p < 5000 %}
+          Høj
 
-         {% elif p < 8000 %}
-           Meget høj
+        {% elif p < 8000 %}
+          Meget høj
 
-         {% else %}
-           Kritisk
-         {% endif %}
+        {% else %}
+          Kritisk
+        {% endif %}
 
-#############################################################################
-  # ITME EnergiKompas EV Data Abstraction
-  #
-  # These entities expose a stable ITME EnergiKompas interface regardless of which
-  # vehicle or charger integration supplies the original data.
-  #############################################################################
+    #############################################################################
+    # ITME EnergiKompas EV Data Abstraction
+    #
+    # These entities expose a stable ITME EnergiKompas interface regardless of which
+    # vehicle or charger integration supplies the original data.
+    #############################################################################
+    #########################################################################
+    # EV Charging Power
+    #########################################################################
+    - name: ITME EnergiKompas EV Ladeeffekt
+      unique_id: itme_energikompas_ev_ladeeffekt
+      icon: mdi:ev-station
+      device_class: power
+      state_class: measurement
+      unit_of_measurement: W
 
-      #########################################################################
-      # EV Charging Power
-      #########################################################################
+      availability: >
+        {% set source =
+            states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim %}
+        {{
+          source != ''
+          and states(source) not in ['unknown', 'unavailable', 'none', '']
+        }}
 
-     - name: ITME EnergiKompas EV Ladeeffekt
-       unique_id: itme_energikompas_ev_ladeeffekt
-       icon: mdi:ev-station
-       device_class: power
-       state_class: measurement
-       unit_of_measurement: W
-
-       availability: >
-         {% set source =
-             states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim %}
-         {{
-           source != ''
-           and states(source) not in ['unknown', 'unavailable', 'none', '']
-         }}
-
-       state: >
-         {% set source =
-             states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim %}
-         {{ states(source) | float(0) }}
+      state: >
+        {% set source =
+            states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim %}
+        {{ states(source) | float(0) }}
 
       #########################################################################
       # EV Battery State of Charge
       #########################################################################
 
-     - name: ITME EnergiKompas EV Batteriniveau
-       unique_id: itme_energikompas_ev_batteriniveau
-       icon: mdi:battery
-       device_class: battery
-       state_class: measurement
-       unit_of_measurement: "%"
+    - name: ITME EnergiKompas EV Batteriniveau
+      unique_id: itme_energikompas_ev_batteriniveau
+      icon: mdi:battery
+      device_class: battery
+      state_class: measurement
+      unit_of_measurement: "%"
 
-       availability: >
-         {% set source =
-             states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim %}
-         {{
-           source != ''
-           and states(source) not in ['unknown', 'unavailable', 'none', '']
-         }}
+      availability: >
+        {% set source =
+            states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim %}
+        {{
+          source != ''
+          and states(source) not in ['unknown', 'unavailable', 'none', '']
+        }}
 
-       state: >
-         {% set source =
-             states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim %}
-         {{ states(source) | float(0) | round(1) }}
-
-
-
+      state: >
+        {% set source =
+            states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim %}
+        {{ states(source) | float(0) | round(1) }}
 
     # ===========================================================================
     # ITME EnergiKompas – Connection Status
@@ -681,9 +674,6 @@
           states('sensor.itme_energikompas_last_measurement')
           not in ['unknown', 'unavailable', 'none', '']
         }}
-
-
-
 
       #########################################################################
       # EV Connection State
@@ -721,8 +711,6 @@
             in ['connected', 'plugged_in', 'plugged in', 'tilsluttet', 'true']
         }}
 
-
-
 # =============================================================================
 # ITME EnergiKompas Trigger-based Template Sensors
 # Version: 1.0.0
@@ -736,74 +724,74 @@
 # =============================================================================
 
 - triggers:
-   - trigger: homeassistant
-     event: start
+    - trigger: homeassistant
+      event: start
 
-   - trigger: time_pattern
-     minutes: "/15"
+    - trigger: time_pattern
+      minutes: "/15"
 
-   - trigger: state
-     entity_id: input_select.itme_energikompas_nordpool_area
+    - trigger: state
+      entity_id: input_select.itme_energikompas_nordpool_area
 
   actions:
-   - action: nordpool.get_prices_for_date
-     data:
-       config_entry: "{{ states('input_text.itme_energikompas_nordpool_config_entry') }}"
-       date: "{{ now().date() }}"
-       areas:
-         - "{{ states('input_select.itme_energikompas_nordpool_area') }}"
-       currency: DKK
-     response_variable: nordpool_today
+    - action: nordpool.get_prices_for_date
+      data:
+        config_entry: "{{ states('input_text.itme_energikompas_nordpool_config_entry') }}"
+        date: "{{ now().date() }}"
+        areas:
+          - "{{ states('input_select.itme_energikompas_nordpool_area') }}"
+        currency: DKK
+      response_variable: nordpool_today
 
   sensor:
-   - name: "ITME EnergiKompas Spotpris Time"
-     unique_id: itme_energikompas_spot_price_hour
-     unit_of_measurement: "kr/kWh"
-     state_class: measurement
-     icon: mdi:clock-outline
+    - name: "ITME EnergiKompas Spotpris Time"
+      unique_id: itme_energikompas_spot_price_hour
+      unit_of_measurement: "kr/kWh"
+      state_class: measurement
+      icon: mdi:clock-outline
 
-     availability: >
-       {% set result = namespace(prices=[]) %}
+      availability: >
+        {% set result = namespace(prices=[]) %}
 
-       {% set area = states('input_select.itme_energikompas_nordpool_area') %}
+        {% set area = states('input_select.itme_energikompas_nordpool_area') %}
 
-       {% if nordpool_today is defined and area in nordpool_today %}
-         {% for period in nordpool_today[area] %}
+        {% if nordpool_today is defined and area in nordpool_today %}
+          {% for period in nordpool_today[area] %}
 
-           {% set start_local = as_local(as_datetime(period.start)) %}
+            {% set start_local = as_local(as_datetime(period.start)) %}
 
-           {% if start_local.date() == now().date()
-                 and start_local.hour == now().hour %}
-             {% set result.prices =
-               result.prices + [period.price | float] %}
-           {% endif %}
-         {% endfor %}
-       {% endif %}
+            {% if start_local.date() == now().date()
+                  and start_local.hour == now().hour %}
+              {% set result.prices =
+                result.prices + [period.price | float] %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
 
-       {{ result.prices | count > 0 }}
+        {{ result.prices | count > 0 }}
 
-     state: >
-       {% set result = namespace(prices=[]) %}
-       {% set area = states('input_select.itme_energikompas_nordpool_area') %}
+      state: >
+        {% set result = namespace(prices=[]) %}
+        {% set area = states('input_select.itme_energikompas_nordpool_area') %}
 
-       {% if nordpool_today is defined and area in nordpool_today %}
-         {% for period in nordpool_today[area] %}
-           {% set start_local = as_local(as_datetime(period.start)) %}
+        {% if nordpool_today is defined and area in nordpool_today %}
+          {% for period in nordpool_today[area] %}
+            {% set start_local = as_local(as_datetime(period.start)) %}
 
-           {% if start_local.date() == now().date()
-              and start_local.hour == now().hour %}
-             {% set result.prices =
-               result.prices + [period.price | float] %}
-           {% endif %}
-         {% endfor %}
-       {% endif %}
+            {% if start_local.date() == now().date()
+               and start_local.hour == now().hour %}
+              {% set result.prices =
+                result.prices + [period.price | float] %}
+            {% endif %}
+          {% endfor %}
+        {% endif %}
 
-       {% if result.prices | count > 0 %}
-         {{ ((result.prices | sum / result.prices | count) / 1000)
-           | round(5) }}
-       {% else %}
-         {{ none }}
-       {% endif %}
+        {% if result.prices | count > 0 %}
+          {{ ((result.prices | sum / result.prices | count) / 1000)
+            | round(5) }}
+        {% else %}
+          {{ none }}
+        {% endif %}
 
 # =============================================================================
 # ITME EnergiKompas – EV Charging Window Calculation
@@ -1424,7 +1412,6 @@
 
           {{ result.periods }}
 
-
 # =============================================================================
 # ITME EnergiKompas – Nord Pool Price Cache: Tomorrow
 # Version: 1.0.0
@@ -1535,7 +1522,6 @@
           {% endif %}
 
           {{ result.periods }}
-
 
 # =============================================================================
 # ITME EnergiKompas – EV Charging Planner v2
@@ -2983,7 +2969,6 @@
             Intet planlagt statusskift
           {% endif %}
 
-
 # =============================================================================
 # ITME EnergiKompas – EV Published Plan Controller
 # Version: 1.0.0
@@ -3092,16 +3077,18 @@
             Baggrundsberegning – ikke publiceret
           {% endif %}
 
-
 # =============================================================================
 # ITME EnergiKompas – EV Active Plan Lifecycle
-# Version: 1.0.3
+# Version: 1.0.4
 #
 # Fixes:
 #   - Completion has priority over a recommendation that remains on briefly.
 #   - A completed plan cannot become ACTIVE again.
 #   - COMPLETED is released to IDLE after the recommendation turns off.
 #   - A genuinely new Plan ID may move directly to PLANNED.
+#   - ACTIVE plan snapshots are locked while lifecycle is ACTIVE.
+#   - Restored/corrupt completed_plan_id values are validated against time data.
+#   - lifecycle_reason is exposed again for diagnostics.
 #
 # Lifecycle:
 #   IDLE -> PLANNED -> ACTIVE -> COMPLETED -> PLANNED/IDLE
@@ -3149,6 +3136,12 @@
         {% set active_end_raw =
           this.attributes.get('active_plan_end')
         %}
+        {% set completed_end_raw =
+          this.attributes.get('completed_plan_end')
+        %}
+        {% set current_start_raw =
+          states('sensor.itme_energikompas_ev_planlagt_ladestart')
+        %}
         {% set active_end_reached =
           active_end_raw not in [none, '', 'unknown', 'unavailable']
           and as_timestamp(now()) >= as_timestamp(active_end_raw)
@@ -3156,15 +3149,20 @@
         {% set current_plan_valid =
           current_plan_id not in ['unknown', 'unavailable', 'none', '']
         %}
+        {% set completion_time_consistent =
+          completed_end_raw not in [none, '', 'unknown', 'unavailable']
+          and current_start_raw not in ['unknown', 'unavailable', 'none', '']
+          and as_timestamp(completed_end_raw) >= as_timestamp(current_start_raw)
+        %}
         {% set current_is_completed =
           current_plan_valid
           and completed_plan_id not in [none, '', 'unknown', 'unavailable']
           and current_plan_id == completed_plan_id
+          and completion_time_consistent
         %}
         {% set new_plan_available =
           current_plan_valid
-          and completed_plan_id not in [none, '', 'unknown', 'unavailable']
-          and current_plan_id != completed_plan_id
+          and not current_is_completed
         %}
 
         {% if previous == 'ACTIVE' and active_end_reached %}
@@ -3182,6 +3180,7 @@
         {% elif previous == 'COMPLETED' %}
           IDLE
 
+        {# ACTIVE snapshots remain locked until their saved end time is reached. #}
         {% elif previous == 'ACTIVE' %}
           ACTIVE
 
@@ -3192,7 +3191,7 @@
         %}
           ACTIVE
 
-        {# Never publish the already completed Plan ID as PLANNED again. #}
+        {# Never publish the genuinely completed Plan ID as PLANNED again. #}
         {% elif current_plan_valid and not current_is_completed %}
           PLANNED
 
@@ -3208,26 +3207,35 @@
           {% set completed_plan_id =
             this.attributes.get('completed_plan_id')
           %}
+          {% set completed_end_raw =
+            this.attributes.get('completed_plan_end')
+          %}
+          {% set current_start_raw =
+            states('sensor.itme_energikompas_ev_planlagt_ladestart')
+          %}
           {% set recommendation =
             is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
           %}
           {% set valid =
             current_plan_id not in ['unknown', 'unavailable', 'none', '']
           %}
+          {% set completion_time_consistent =
+            completed_end_raw not in [none, '', 'unknown', 'unavailable']
+            and current_start_raw not in ['unknown', 'unavailable', 'none', '']
+            and as_timestamp(completed_end_raw) >= as_timestamp(current_start_raw)
+          %}
           {% set already_completed =
             completed_plan_id not in [none, '', 'unknown', 'unavailable']
             and current_plan_id == completed_plan_id
+            and completion_time_consistent
           %}
 
-          {% if
+          {% if previous == 'ACTIVE' %}
+            {{ old }}
+          {% elif
             recommendation
             and valid
             and not already_completed
-            and (
-              previous != 'ACTIVE'
-              or old in [none, '', 'unknown', 'unavailable']
-              or old != current_plan_id
-            )
           %}
             {{ current_plan_id }}
           {% else %}
@@ -3238,19 +3246,15 @@
           {% set previous = this.state %}
           {% set old = this.attributes.get('active_plan_start') %}
           {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
-          {% set old_plan_id = this.attributes.get('active_plan_id') %}
           {% set recommendation =
             is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
           %}
 
-          {% if
+          {% if previous == 'ACTIVE' %}
+            {{ old }}
+          {% elif
             recommendation
             and current_plan_id not in ['unknown', 'unavailable', 'none', '']
-            and (
-              previous != 'ACTIVE'
-              or old in [none, '', 'unknown', 'unavailable']
-              or old_plan_id != current_plan_id
-            )
           %}
             {{
               as_local(
@@ -3267,19 +3271,15 @@
           {% set previous = this.state %}
           {% set old = this.attributes.get('active_plan_end') %}
           {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
-          {% set old_plan_id = this.attributes.get('active_plan_id') %}
           {% set recommendation =
             is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
           %}
 
-          {% if
+          {% if previous == 'ACTIVE' %}
+            {{ old }}
+          {% elif
             recommendation
             and current_plan_id not in ['unknown', 'unavailable', 'none', '']
-            and (
-              previous != 'ACTIVE'
-              or old in [none, '', 'unknown', 'unavailable']
-              or old_plan_id != current_plan_id
-            )
           %}
             {{
               as_local(
@@ -3296,19 +3296,15 @@
           {% set previous = this.state %}
           {% set old = this.attributes.get('active_plan_cost_dkk') %}
           {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
-          {% set old_plan_id = this.attributes.get('active_plan_id') %}
           {% set recommendation =
             is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
           %}
 
-          {% if
+          {% if previous == 'ACTIVE' %}
+            {{ old }}
+          {% elif
             recommendation
             and current_plan_id not in ['unknown', 'unavailable', 'none', '']
-            and (
-              previous != 'ACTIVE'
-              or old in [none, '', 'unknown', 'unavailable']
-              or old_plan_id != current_plan_id
-            )
           %}
             {{ states('sensor.itme_energikompas_ev_estimeret_ladepris') | float(0) }}
           {% else %}
@@ -3317,6 +3313,7 @@
 
         completed_plan_id: >-
           {% set previous = this.state %}
+          {% set old = this.attributes.get('completed_plan_id') %}
           {% set active_end_raw =
             this.attributes.get('active_plan_end')
           %}
@@ -3328,7 +3325,7 @@
           {% if previous == 'ACTIVE' and reached %}
             {{ this.attributes.get('active_plan_id') }}
           {% else %}
-            {{ this.attributes.get('completed_plan_id') }}
+            {{ old }}
           {% endif %}
 
         completed_plan_start: >-
@@ -3387,54 +3384,62 @@
           {% set recommendation =
             is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
           %}
-          {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
+          {% set current_plan_id =
+            states('sensor.itme_energikompas_ev_plan_id')
+          %}
           {% set completed_plan_id =
             this.attributes.get('completed_plan_id')
           %}
           {% set active_end_raw =
             this.attributes.get('active_plan_end')
           %}
+          {% set completed_end_raw =
+            this.attributes.get('completed_plan_end')
+          %}
+          {% set current_start_raw =
+            states('sensor.itme_energikompas_ev_planlagt_ladestart')
+          %}
           {% set active_end_reached =
             active_end_raw not in [none, '', 'unknown', 'unavailable']
             and as_timestamp(now()) >= as_timestamp(active_end_raw)
           %}
+          {% set current_plan_valid =
+            current_plan_id not in ['unknown', 'unavailable', 'none', '']
+          %}
+          {% set completion_time_consistent =
+            completed_end_raw not in [none, '', 'unknown', 'unavailable']
+            and current_start_raw not in ['unknown', 'unavailable', 'none', '']
+            and as_timestamp(completed_end_raw) >= as_timestamp(current_start_raw)
+          %}
+          {% set current_is_completed =
+            current_plan_valid
+            and completed_plan_id not in [none, '', 'unknown', 'unavailable']
+            and current_plan_id == completed_plan_id
+            and completion_time_consistent
+          %}
+          {% set new_plan_available =
+            current_plan_valid
+            and not current_is_completed
+          %}
 
           {% if previous == 'ACTIVE' and active_end_reached %}
             Det gemte sluttidspunkt for den aktive plan er nået
-          {% elif
-            previous == 'COMPLETED'
-            and recommendation
-            and current_plan_id == completed_plan_id
-          %}
-            Den afsluttede plan fastholdes, mens anbefalingen stadig er aktiv
-          {% elif
-            previous == 'COMPLETED'
-            and not recommendation
-          %}
-            Den afsluttede plan frigives til IDLE og afventer en ny plan
-          {% elif
-            previous == 'COMPLETED'
-            and current_plan_id not in ['unknown', 'unavailable', 'none', '']
-            and current_plan_id != completed_plan_id
-          %}
-            En ny plan er fundet efter den afsluttede plan
+          {% elif previous == 'COMPLETED' and new_plan_available %}
+            En ny gyldig ladeplan er tilgængelig
+          {% elif previous == 'COMPLETED' and recommendation %}
+            Den afsluttede plan fastholdes kortvarigt mens anbefalingen stadig er aktiv
+          {% elif previous == 'COMPLETED' %}
+            Den afsluttede plan er frigivet; afventer næste plannerberegning
           {% elif previous == 'ACTIVE' %}
             Den aktive plan fastholdes indtil dens gemte sluttidspunkt
-          {% elif recommendation %}
+          {% elif recommendation and current_plan_valid and not current_is_completed %}
             Den aktuelle gyldige plan er gået i aktiv ladeperiode
-          {% elif
-            previous == 'IDLE'
-            and completed_plan_id not in [none, '', 'unknown', 'unavailable']
-            and current_plan_id == completed_plan_id
-          %}
-            Den afsluttede plan er frigivet; afventer næste plannerberegning
-          {% elif
-            current_plan_id not in ['unknown', 'unavailable', 'none', '']
-            and current_plan_id != completed_plan_id
-          %}
-            En ny plan er beregnet og afventer start
+          {% elif current_plan_valid and not current_is_completed %}
+            En plan er beregnet og afventer start
+          {% elif current_is_completed %}
+            Den senest afsluttede plan er fortsat den aktuelle planner-plan
           {% else %}
-            Ingen aktuel ladeplan
+            Ingen gyldig ladeplan
           {% endif %}
 
 # =============================================================================
@@ -3652,7 +3657,6 @@
         plan_id: >
           {% set event = itme_energikompas_ev_notification_event | from_json %}
           {{ event.plan_id if event.plan_id is not none else none }}
-
 
 # =============================================================================
 # ITME EnergiKompas – EV Notification Summary

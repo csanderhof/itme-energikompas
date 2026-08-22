@@ -2,8 +2,16 @@
 # ITME EnergiKompas – Notification Settings Container
 # -----------------------------------------------------------------------------
 # Purpose:
-#   Groups shared delivery settings, general ITME EnergiKompas notification categories
-#   and EV-specific notification categories in one modular Settings card.
+#   Provides compact notification configuration in two columns.
+#
+# Layout:
+#
+#   Left:
+#     - Delivery
+#     - General EnergiKompas notifications
+#
+#   Right:
+#     - EV notifications
 #
 # Dependencies:
 #   notification_delivery.yaml
@@ -11,33 +19,64 @@
 #   notification_ev.yaml
 #
 # Used By:
-#   dashboard/views/06_Settings.yaml
+#   dashboard/views/07_settings.yaml
 #
 # Version:
-#   2.0.0
+#   2.2.0
 #
 # Change History:
 #   1.0.0 - Initial combined notification card.
-#   2.0.0 - Refactored into shared delivery, general and EV subcards.
+#   2.0.0 - Refactored into modular notification cards.
+#   2.1.0 - Added two-column desktop layout.
+#   2.2.0 - Optimized vertical space and column balance.
 ###############################################################################
 
 type: vertical-stack
 
 cards:
+
   - type: heading
-    heading: Notifikationsopsætning
+    heading: Notifikationer
     icon: mdi:bell-cog-outline
 
-  - !include ./notification_delivery.yaml
+  - type: grid
+    columns: 2
+    square: false
 
-  - type: heading
-    heading: ITME EnergiKompas-notifikationer
-    icon: mdi:bell-outline
+    cards:
 
-  - !include ./notification_general.yaml
+      #########################################################################
+      # Left column
+      #########################################################################
 
-  - type: heading
-    heading: EV-notifikationer
-    icon: mdi:car-electric
+      - type: vertical-stack
+        cards:
 
-  - !include ./notification_ev.yaml
+          - type: heading
+            heading: Levering
+            heading_style: subtitle
+            icon: mdi:send-outline
+
+          - !include ./notification_delivery.yaml
+
+          - type: heading
+            heading: ITME EnergiKompas
+            heading_style: subtitle
+            icon: mdi:bell-outline
+
+          - !include ./notification_general.yaml
+
+
+      #########################################################################
+      # Right column
+      #########################################################################
+
+      - type: vertical-stack
+        cards:
+
+          - type: heading
+            heading: EV-notifikationer
+            heading_style: subtitle
+            icon: mdi:car-electric
+
+          - !include ./notification_ev.yaml

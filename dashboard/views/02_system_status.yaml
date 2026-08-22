@@ -2,27 +2,31 @@
 # ITME EnergiKompas Dashboard – System Status
 # -----------------------------------------------------------------------------
 # Purpose:
-#   Provides a five-second operational overview of the complete ITME EnergiKompas system.
+#   Provides a compact operational overview of the ITME EnergiKompas system.
 #
 # Information hierarchy:
 #   1. Overall system condition
-#   2. Current energy use
-#   3. EV, Nord Pool and notification readiness
-#   4. Common user actions
+#   2. EV, Nord Pool and notification readiness
+#   3. Common user actions
+#
+# Notes:
+#   Current energy consumption is intentionally omitted because it is already
+#   presented on the dedicated Overview and Energy views.
 #
 # Design:
-#   Dashboard UX v2.0
+#   Dashboard UX v2.1
 #
 # Dependencies:
 #   Cards in dashboard/cards/system_status/
 #
 # Version:
-#   2.0.1
+#   2.1.0
 #
 # Change History:
 #   1.0.0 - Initial compact status dashboard.
 #   2.0.0 - Complete Dashboard UX v2.0 redesign.
-#   2.0.1 - Replaced Markdown table and removed missing load-level entity.
+#   2.0.1 - Removed missing load-level entity.
+#   2.1.0 - Removed redundant current-energy section and simplified layout.
 ###############################################################################
 
 title: System Status
@@ -43,12 +47,6 @@ sections:
         icon: mdi:heart-pulse
 
       - !include ../cards/system_status/system_overview.yaml
-
-      - type: heading
-        heading: Aktuel energi
-        icon: mdi:lightning-bolt
-
-      - !include ../cards/system_status/current_energy.yaml
 
   ###########################################################################
   # Supporting status and actions

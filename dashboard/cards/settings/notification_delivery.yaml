@@ -2,54 +2,41 @@
 # ITME EnergiKompas – Notification Delivery
 # -----------------------------------------------------------------------------
 # Purpose:
-#   Defines the shared notification switch and delivery method used by every
-#   ITME EnergiKompas notification category, including EV notifications.
+#   Defines the shared notification switch and delivery method used by all
+#   ITME EnergiKompas notification categories.
+#
+# Design:
+#   Compact settings card without permanent explanatory text.
 #
 # Dependencies:
 #   input_boolean.itme_energikompas_notification_enable
 #   input_select.itme_energikompas_notification_method
 #   input_text.itme_energikompas_notification_service
-#   script.itme_energikompas_send_notification
+#
+# Used By:
+#   dashboard/cards/settings/notifications.yaml
 #
 # Version:
-#   1.1.0
+#   1.2.0
 #
 # Change History:
 #   1.0.0 - Initial shared notification delivery card.
-#   1.1.0 - Added guidance for configurable notify service.
+#   1.1.0 - Added notify-service guidance.
+#   1.2.0 - Removed permanent guidance text for compact Settings layout.
 ###############################################################################
 
-type: vertical-stack
+type: entities
+show_header_toggle: false
 
-cards:
+entities:
+  - entity: input_boolean.itme_energikompas_notification_enable
+    name: Aktiver notifikationer
+    icon: mdi:bell-check-outline
 
-  - type: entities
-    show_header_toggle: false
-    entities:
+  - entity: input_select.itme_energikompas_notification_method
+    name: Notifikationstype
+    icon: mdi:message-cog-outline
 
-      - entity: input_boolean.itme_energikompas_notification_enable
-        name: Aktiver notifikationer
-        icon: mdi:bell-check-outline
-
-      - entity: input_select.itme_energikompas_notification_method
-        name: Notifikationstype
-        icon: mdi:message-cog-outline
-
-      - entity: input_text.itme_energikompas_notification_service
-        name: Notify-service
-        icon: mdi:cellphone-message
-
-  - type: markdown
-    content: |
-      **Notify-service**
-
-      Ved brug af **Notify Service** skal du angive den Home Assistant
-      notify-tjeneste, som ITME EnergiKompas skal sende notifikationer til.
-
-      Eksempel:
-
-       the mobile notification service created by Home Assistant
-
-      Find din notify-service under:
-
-      **Udviklerværktøjer → Handlinger** og søg efter `notify.mobile_app`.
+  - entity: input_text.itme_energikompas_notification_service
+    name: Notify-service
+    icon: mdi:cellphone-message

@@ -2,15 +2,21 @@
 # ITME EnergiKompas – Quick Actions
 # -----------------------------------------------------------------------------
 # Purpose:
-#   Provides only the most common user actions from the System Status view.
+#   Provides the most common user actions from the System Status view.
 #
 # Version:
-#   1.0.1
+#   1.1.0
+#
+# Change History:
+#   1.0.0 - Initial quick actions.
+#   1.0.1 - Minor UX adjustments.
+#   1.1.0 - Corrected Settings navigation path.
 ###############################################################################
 
 type: grid
 columns: 3
 square: false
+
 cards:
   - type: button
     entity: input_button.itme_energikompas_ev_genberegn_ladeplan
@@ -34,4 +40,4 @@ cards:
     show_state: false
     tap_action:
       action: navigate
-      navigation_path: /itme-energikompas/diagnostics
+      navigation_path: /itme-energikompas/settings
