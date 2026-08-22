@@ -24,9 +24,9 @@ cards/diagnostics/plan_lifecycle.yaml
 cards/diagnostics/planner_diagnostics.yaml
 cards/energy/daily_energy.yaml
 cards/energy/energy_consumption.yaml
-cards/energy/hourly_energy.yaml
 cards/energy/live_energy.yaml
 cards/energy/power_history.yaml
+cards/energy/price_history.yaml
 cards/ev/battery_disconnected.yaml
 cards/ev/battery_status.yaml
 cards/ev/charging_conditions.yaml

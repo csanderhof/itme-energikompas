@@ -1,0 +1,27 @@
+###############################################################################
+# ITME EnergiKompas
+#
+# Energy Dashboard
+# 7.4.2 - Price History
+#
+# Displays the electricity price development during the last 24 hours.
+#
+# Primary price:
+#   sensor.itme_energikompas_aktuel_elpris
+#
+# Reference price:
+#   sensor.itme_energikompas_valgt_spotpris
+###############################################################################
+
+type: history-graph
+
+title: Prisudvikling – seneste 24 timer
+
+hours_to_show: 24
+
+entities:
+  - entity: sensor.itme_energikompas_aktuel_elpris
+    name: Samlet elpris
+
+  - entity: sensor.itme_energikompas_valgt_spotpris
+    name: Spotpris

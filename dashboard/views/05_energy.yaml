@@ -7,16 +7,21 @@
 #
 # Information hierarchy:
 #   1. Current energy status
-#   2. Current period consumption
-#   3. 24-hour power history
-#   4. 24-hour hourly energy consumption
+#   2. 24-hour power history
+#   3. 24-hour electricity price development
+#   4. Current period consumption
 #   5. 30-day daily energy consumption
 #
 # Layout:
 #
-#   Current energy       | Period consumption
-#   Power history        | Hourly energy
-#   Daily energy consumption (full width)
+#   LEFT COLUMN
+#   - Current energy status
+#   - Power history, 24 hours
+#   - Price history, 24 hours
+#
+#   RIGHT COLUMN
+#   - Period consumption
+#   - Daily energy consumption, 30 days
 #
 # Design:
 #   Overview provides the compact daily summary.
@@ -26,11 +31,11 @@
 #   dashboard/cards/energy/live_energy.yaml
 #   dashboard/cards/energy/energy_consumption.yaml
 #   dashboard/cards/energy/power_history.yaml
-#   dashboard/cards/energy/hourly_energy.yaml
 #   dashboard/cards/energy/daily_energy.yaml
+#   dashboard/cards/energy/price_history.yaml
 #
 # Version:
-#   2.2.0
+#   2.3.0
 #
 # Change History:
 #   1.0.0 - Initial Energy dashboard view.
@@ -38,91 +43,71 @@
 #   1.2.0 - Added power and accumulated energy history.
 #   2.0.0 - Rebuilt as desktop-oriented analysis layout.
 #   2.1.0 - Added hourly and daily energy analysis.
-#   2.2.0 - Paired the two 24-hour graphs and moved the 30-day graph
-#           to a dedicated full-width analysis row.
+#   2.2.0 - Simplified to one 24-hour power graph and one 30-day energy graph.
+#   2.3.0 - Added 24-hour price history below power history in left column.
 ###############################################################################
 
 title: Energy
 path: energy
 icon: mdi:lightning-bolt
 
-type: panel
+type: sections
+max_columns: 2
 
-cards:
-  - type: vertical-stack
+sections:
+  ###########################################################################
+  # LEFT COLUMN
+  ###########################################################################
+
+  - type: grid
     cards:
       #########################################################################
-      # Row 1 – Current status
+      # Current energy status
       #########################################################################
-      - type: grid
-        columns: 2
-        square: false
+      - type: heading
+        heading: Aktuel energistatus
+        icon: mdi:lightning-bolt
 
-        cards:
-          #####################################################################
-          # Current energy status
-          #####################################################################
-          - type: vertical-stack
-            cards:
-              - type: heading
-                heading: Aktuel energistatus
-                heading_style: title
-                icon: mdi:lightning-bolt
-
-              - !include ../cards/energy/live_energy.yaml
-
-          #####################################################################
-          # Period consumption
-          #####################################################################
-          - type: vertical-stack
-            cards:
-              - type: heading
-                heading: Energiforbrug
-                heading_style: title
-                icon: mdi:counter
-
-              - !include ../cards/energy/energy_consumption.yaml
+      - !include ../cards/energy/live_energy.yaml
 
       #########################################################################
-      # Row 2 – 24-hour analysis
+      # Power history
       #########################################################################
-      - type: grid
-        columns: 2
-        square: false
+      - type: heading
+        heading: Effekthistorik
+        icon: mdi:chart-line
 
-        cards:
-          #####################################################################
-          # Instantaneous power
-          #####################################################################
-          - type: vertical-stack
-            cards:
-              - type: heading
-                heading: Effekthistorik
-                heading_style: title
-                icon: mdi:chart-line
-
-              - !include ../cards/energy/power_history.yaml
-
-          #####################################################################
-          # Energy consumed per hour
-          #####################################################################
-          - type: vertical-stack
-            cards:
-              - type: heading
-                heading: Energiforbrug pr. time
-                heading_style: title
-                icon: mdi:chart-timeline-variant
-
-              - !include ../cards/energy/hourly_energy.yaml
+      - !include ../cards/energy/power_history.yaml
 
       #########################################################################
-      # Row 3 – Long-term analysis
+      # Price history
       #########################################################################
-      - type: vertical-stack
-        cards:
-          - type: heading
-            heading: Dagligt energiforbrug
-            heading_style: title
-            icon: mdi:chart-bar
+      - type: heading
+        heading: Prisudvikling
+        icon: mdi:chart-line
 
-          - !include ../cards/energy/daily_energy.yaml
+      - !include ../cards/energy/price_history.yaml
+
+  ###########################################################################
+  # RIGHT COLUMN
+  ###########################################################################
+
+  - type: grid
+    cards:
+      #########################################################################
+      # Period consumption
+      #########################################################################
+      - type: heading
+        heading: Energiforbrug
+        icon: mdi:counter
+
+      - !include ../cards/energy/energy_consumption.yaml
+
+      #########################################################################
+      # Daily energy consumption
+      #########################################################################
+      - type: heading
+        heading: Dagligt energiforbrug
+        icon: mdi:chart-bar
+
+      - !include ../cards/energy/daily_energy.yaml
