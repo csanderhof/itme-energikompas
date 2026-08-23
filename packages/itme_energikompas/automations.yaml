@@ -577,3 +577,476 @@
 
   actions:
     - action: script.itme_energikompas_daily_energy_summary
+
+###############################################################################
+# ITME EnergiKompas
+# Automation: EV Control Coordinator
+# Entity: automation.itme_energikompas_ev_control_coordinator
+# Version: 1.1.0
+#
+# Purpose:
+#   Converts the EnergiKompas desired charging state into safe requests to the
+#   public ITME EV Bridge control API.
+#
+# Retry protection:
+#   input_select.itme_energikompas_ev_control_fault latches START/STOP timeout
+#   failures. No new provider command is sent while the same failure condition
+#   remains unresolved.
+#
+# Safety:
+#   - External EV integration must be enabled.
+#   - Source mode must be ITME EV Bridge.
+#   - Automatic control must be explicitly enabled.
+#   - Source health must be ready/degraded.
+#   - START requires plugged-in, actual charging OFF and START capability ON.
+#   - STOP is only allowed for an EnergiKompas-owned charging session.
+#   - Manual charging is never stopped automatically.
+###############################################################################
+
+- id: itme_energikompas_ev_control_coordinator
+  alias: "ITME EnergiKompas – EV Control Coordinator"
+  description: >-
+    Styrer START/STOP via ITME EV Bridge ud fra ladeanbefaling, faktisk
+    ladestatus, capabilities, ownership og persistent retry protection.
+  mode: queued
+  max: 20
+
+  triggers:
+    - trigger: homeassistant
+      event: start
+      id: startup
+
+    - trigger: state
+      entity_id: binary_sensor.itme_energikompas_ev_ladning_anbefalet
+      id: desired_state
+
+    - trigger: state
+      entity_id: binary_sensor.itme_ev_charging
+      id: actual_state
+
+    - trigger: state
+      entity_id: binary_sensor.itme_ev_plugged_in
+      id: plugged_state
+
+    - trigger: state
+      entity_id: binary_sensor.itme_ev_control_start_available
+      id: start_capability
+
+    - trigger: state
+      entity_id: binary_sensor.itme_ev_control_stop_available
+      id: stop_capability
+
+    - trigger: state
+      entity_id: sensor.itme_energikompas_ev_source_status
+      id: source_health
+
+    - trigger: state
+      entity_id: input_boolean.itme_energikompas_ev_integration_enabled
+      id: integration_enabled
+
+    - trigger: state
+      entity_id: input_boolean.itme_energikompas_ev_control_enabled
+      id: control_enabled
+
+    - trigger: state
+      entity_id: input_select.itme_energikompas_ev_source_mode
+      id: source_mode
+
+    - trigger: state
+      entity_id: input_select.itme_energikompas_ev_control_fault
+      id: control_fault
+
+  conditions: []
+
+  actions:
+    - variables:
+        integration_enabled: >-
+          {{
+            is_state(
+              'input_boolean.itme_energikompas_ev_integration_enabled',
+              'on'
+            )
+          }}
+
+        control_enabled: >-
+          {{
+            is_state(
+              'input_boolean.itme_energikompas_ev_control_enabled',
+              'on'
+            )
+          }}
+
+        bridge_mode: >-
+          {{
+            is_state(
+              'input_select.itme_energikompas_ev_source_mode',
+              'ITME EV Bridge'
+            )
+          }}
+
+        source_usable: >-
+          {{
+            states('sensor.itme_energikompas_ev_source_status')
+            in ['ready', 'degraded']
+          }}
+
+        desired_charging: >-
+          {{
+            is_state(
+              'binary_sensor.itme_energikompas_ev_ladning_anbefalet',
+              'on'
+            )
+          }}
+
+        actual_charging: >-
+          {{ is_state('binary_sensor.itme_ev_charging', 'on') }}
+
+        plugged_in: >-
+          {{ is_state('binary_sensor.itme_ev_plugged_in', 'on') }}
+
+        start_available: >-
+          {{
+            is_state(
+              'binary_sensor.itme_ev_control_start_available',
+              'on'
+            )
+          }}
+
+        stop_available: >-
+          {{
+            is_state(
+              'binary_sensor.itme_ev_control_stop_available',
+              'on'
+            )
+          }}
+
+        ownership: >-
+          {{
+            states(
+              'input_select.itme_energikompas_ev_control_ownership'
+            )
+          }}
+
+        control_fault: >-
+          {{
+            states(
+              'input_select.itme_energikompas_ev_control_fault'
+            )
+          }}
+
+    - choose:
+        #######################################################################
+        # Hard disable / mode change.
+        #
+        # Disabling automatic control is also the explicit manual recovery
+        # mechanism: release ownership and clear any latched timeout.
+        #######################################################################
+        - conditions:
+            - condition: template
+              value_template: >-
+                {{
+                  not integration_enabled
+                  or not control_enabled
+                  or not bridge_mode
+                }}
+
+          sequence:
+            - if:
+                - condition: template
+                  value_template: >-
+                    {{ ownership != 'not_owned' }}
+
+              then:
+                - action: input_select.select_option
+                  target:
+                    entity_id: >-
+                      input_select.itme_energikompas_ev_control_ownership
+                  data:
+                    option: not_owned
+
+            - if:
+                - condition: template
+                  value_template: >-
+                    {{ control_fault != 'none' }}
+
+              then:
+                - action: input_select.select_option
+                  target:
+                    entity_id: input_select.itme_energikompas_ev_control_fault
+                  data:
+                    option: none
+
+        #######################################################################
+        # Source unavailable.
+        #
+        # Never send commands while source health is unusable. Ownership is
+        # released, but a latched timeout is retained for diagnostics.
+        #######################################################################
+        - conditions:
+            - condition: template
+              value_template: >-
+                {{ not source_usable }}
+
+          sequence:
+            - if:
+                - condition: template
+                  value_template: >-
+                    {{ ownership != 'not_owned' }}
+
+              then:
+                - action: input_select.select_option
+                  target:
+                    entity_id: >-
+                      input_select.itme_energikompas_ev_control_ownership
+                  data:
+                    option: not_owned
+
+        #######################################################################
+        # Clear a resolved START timeout.
+        #######################################################################
+        - conditions:
+            - condition: template
+              value_template: >-
+                {{
+                  control_fault == 'start_request_timeout'
+                  and (
+                    actual_charging
+                    or not desired_charging
+                  )
+                }}
+
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: input_select.itme_energikompas_ev_control_fault
+              data:
+                option: none
+
+        #######################################################################
+        # Clear a resolved STOP timeout.
+        #######################################################################
+        - conditions:
+            - condition: template
+              value_template: >-
+                {{
+                  control_fault == 'stop_request_timeout'
+                  and (
+                    not actual_charging
+                    or desired_charging
+                  )
+                }}
+
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: input_select.itme_energikompas_ev_control_fault
+              data:
+                option: none
+
+        #######################################################################
+        # START confirmation.
+        #######################################################################
+        - conditions:
+            - condition: template
+              value_template: >-
+                {{
+                  ownership == 'start_requested'
+                  and actual_charging
+                }}
+
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: >-
+                  input_select.itme_energikompas_ev_control_ownership
+              data:
+                option: owned_charging
+
+        #######################################################################
+        # STOP confirmation.
+        #######################################################################
+        - conditions:
+            - condition: template
+              value_template: >-
+                {{
+                  ownership == 'stop_requested'
+                  and not actual_charging
+                }}
+
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: >-
+                  input_select.itme_energikompas_ev_control_ownership
+              data:
+                option: not_owned
+
+        #######################################################################
+        # Natural end of an owned session.
+        #######################################################################
+        - conditions:
+            - condition: template
+              value_template: >-
+                {{
+                  ownership == 'owned_charging'
+                  and not actual_charging
+                }}
+
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: >-
+                  input_select.itme_energikompas_ev_control_ownership
+              data:
+                option: not_owned
+
+        #######################################################################
+        # START request.
+        #
+        # A latched fault blocks retry until the failure condition is resolved
+        # or the user disables automatic control.
+        #######################################################################
+        - conditions:
+            - condition: template
+              value_template: >-
+                {{
+                  control_fault == 'none'
+                  and desired_charging
+                  and not actual_charging
+                  and plugged_in
+                  and start_available
+                  and ownership == 'not_owned'
+                }}
+
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: >-
+                  input_select.itme_energikompas_ev_control_ownership
+              data:
+                option: start_requested
+
+            - action: script.itme_ev_start_charging
+
+        #######################################################################
+        # STOP request.
+        #
+        # Only an EnergiKompas-owned session may be stopped automatically.
+        # A latched fault blocks retry.
+        #######################################################################
+        - conditions:
+            - condition: template
+              value_template: >-
+                {{
+                  control_fault == 'none'
+                  and not desired_charging
+                  and actual_charging
+                  and stop_available
+                  and ownership == 'owned_charging'
+                }}
+
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: >-
+                  input_select.itme_energikompas_ev_control_ownership
+              data:
+                option: stop_requested
+
+            - action: script.itme_ev_stop_charging
+
+      default: []
+
+
+###############################################################################
+# ITME EnergiKompas
+# Automation: EV Control Request Timeout
+# Entity: automation.itme_energikompas_ev_control_request_timeout
+# Version: 1.1.0
+#
+# Purpose:
+#   Latches a control fault if START/STOP is not confirmed within 90 seconds.
+#
+# Critical ordering:
+#   1. Latch the fault.
+#   2. Release ownership.
+#
+# This ordering prevents the ownership change from immediately causing the
+# Control Coordinator to issue the same provider command again.
+###############################################################################
+
+- id: itme_energikompas_ev_control_request_timeout
+  alias: "ITME EnergiKompas – EV Control Request Timeout"
+  description: >-
+    Registrerer START/STOP-timeout og frigiver ownership uden automatisk retry.
+  mode: queued
+  max: 5
+
+  triggers:
+    - trigger: state
+      entity_id: input_select.itme_energikompas_ev_control_ownership
+      to: "start_requested"
+      for: "00:01:30"
+      id: start_timeout
+
+    - trigger: state
+      entity_id: input_select.itme_energikompas_ev_control_ownership
+      to: "stop_requested"
+      for: "00:01:30"
+      id: stop_timeout
+
+  conditions: []
+
+  actions:
+    - choose:
+        #######################################################################
+        # START timeout
+        #######################################################################
+        - conditions:
+            - condition: trigger
+              id: start_timeout
+
+            - condition: state
+              entity_id: binary_sensor.itme_ev_charging
+              state: "off"
+
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: input_select.itme_energikompas_ev_control_fault
+              data:
+                option: start_request_timeout
+
+            - action: input_select.select_option
+              target:
+                entity_id: >-
+                  input_select.itme_energikompas_ev_control_ownership
+              data:
+                option: not_owned
+
+        #######################################################################
+        # STOP timeout
+        #######################################################################
+        - conditions:
+            - condition: trigger
+              id: stop_timeout
+
+            - condition: state
+              entity_id: binary_sensor.itme_ev_charging
+              state: "on"
+
+          sequence:
+            - action: input_select.select_option
+              target:
+                entity_id: input_select.itme_energikompas_ev_control_fault
+              data:
+                option: stop_request_timeout
+
+            - action: input_select.select_option
+              target:
+                entity_id: >-
+                  input_select.itme_energikompas_ev_control_ownership
+              data:
+                option: not_owned
+
+      default: []

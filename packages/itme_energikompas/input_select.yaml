@@ -1,10 +1,99 @@
+###############################################################################
+# ITME EnergiKompas – Input Selects
+###############################################################################
+
+###############################################################################
+# External EV Integration Source Mode
+#
+# Defines which external EV abstraction source ITME EnergiKompas shall use when
+# input_boolean.itme_energikompas_ev_integration_enabled is enabled.
+#
+# ITME EV Bridge:
+#   Uses the normalized ITME EV Bridge entity contract.
+#
+# Custom:
+#   Uses the configurable source entities stored in the existing
+#   input_text.itme_energikompas_ev_*_kilde helpers.
+#
+# State restoration:
+#   No fixed initial option is configured. Home Assistant restores the user's
+#   previous selection after restart.
+#
+# Version:
+#   1.0.2
+#
+# Change History:
+#   1.0.0 - Added EV source mode selector.
+#   1.0.1 - Renamed user-facing label to "Ekstern EV-datakilde".
+#   1.0.2 - Removed fixed initial option so Home Assistant restores the user's
+#           previous source selection after restart.
+###############################################################################
+
+itme_energikompas_ev_source_mode:
+  name: Ekstern EV-datakilde
+  icon: mdi:source-branch
+  options:
+    - ITME EV Bridge
+    - Custom
+
+###############################################################################
+# EV Control Ownership
+#
+# Internal persistent ownership state.
+###############################################################################
+
+itme_energikompas_ev_control_ownership:
+  name: EV control ownership
+  icon: mdi:account-lock-outline
+  options:
+    - not_owned
+    - start_requested
+    - owned_charging
+    - stop_requested
+
+###############################################################################
+# EV Control Fault Latch
+#
+# Persistent retry-protection state.
+#
+# none:
+#   No latched control failure.
+#
+# start_request_timeout:
+#   START was requested, but charging was not confirmed within 90 seconds.
+#
+# stop_request_timeout:
+#   STOP was requested, but charging remained active after 90 seconds.
+#
+# Retry protection:
+#   While a fault is latched, the Control Coordinator will not issue a new
+#   START/STOP request for the same unresolved condition.
+#
+# Recovery:
+#   - START timeout clears when charging becomes active, the desired state
+#     becomes OFF, or automatic control is disabled.
+#   - STOP timeout clears when charging becomes inactive, the desired state
+#     becomes ON, or automatic control is disabled.
+###############################################################################
+
+itme_energikompas_ev_control_fault:
+  name: EV control fault
+  icon: mdi:alert-circle-outline
+  options:
+    - none
+    - start_request_timeout
+    - stop_request_timeout
+
+###############################################################################
+# Electricity Price Calculation
+###############################################################################
+
 itme_energikompas_prisberegningsmodel:
   name: ITME EnergiKompas Prisberegningsmodel
   options:
     - Kvarter
     - Time
   icon: mdi:calculator-variant
-
 
 ###############################################################################
 # Notification Engine

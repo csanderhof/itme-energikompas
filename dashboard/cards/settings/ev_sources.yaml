@@ -1,54 +1,142 @@
 ###############################################################################
-# ITME EnergiKompas – EV Data Source Settings
+# ITME EnergiKompas – External EV Integration Settings
 # -----------------------------------------------------------------------------
 # Purpose:
-#   Allows the user to map entities from a vehicle or charger integration to
-#   the normalized ITME EnergiKompas EV entities.
+#   Configures external EV data and automatic-control capabilities.
 #
-# Data Sources:
-#   input_text.itme_energikompas_ev_ladeeffekt_kilde
-#   input_text.itme_energikompas_ev_tilsluttet_kilde
-#   input_text.itme_energikompas_ev_batteriniveau_kilde
+# ITME EV Bridge:
+#   Uses the normalized ITME EV Bridge contract automatically.
 #
-# Dependencies:
-#   Home Assistant Entities Card
+# Custom:
+#   Uses manually configured source entities.
+#
+# Automatic control:
+#   Physical START/STOP control is a separate opt-in switch and is only
+#   implemented through the public ITME EV Bridge control API.
+#
+# Control capabilities:
+#   The control card exposes the automatic START/STOP switch, authority and
+#   START/STOP capabilities. Operational Autopilot status is shown on Overview.
 #
 # Used By:
-#   dashboard/views/06_settings.yaml
+#   dashboard/views/07_settings.yaml
 #
 # Version:
-#   1.0.0
+#   3.2.0
 #
 # Change History:
-#   1.0.0 - Initial EV source mapping settings.
+#   3.0.0 - Added automatic EV control configuration and Bridge capabilities.
+#   3.1.0 - Added current control reason plus desired/actual charging status
+#           for 8.8.4 dashboard diagnostics.
+#   3.2.0 - Moved operational Autopilot status to EnergiKompas Overview.
 ###############################################################################
 
-type: entities
-title: EV-datakilder
-show_header_toggle: false
+type: vertical-stack
 
-entities:
+cards:
 
-  #############################################################################
-  # Charging Power Source
-  #############################################################################
+  ###########################################################################
+  # External EV integration
+  ###########################################################################
 
-  - entity: input_text.itme_energikompas_ev_ladeeffekt_kilde
-    name: Kilde til ladeeffekt
-    icon: mdi:ev-station
+  - type: entities
+    title: Ekstern EV-integration
+    show_header_toggle: false
+    entities:
 
-  #############################################################################
-  # Connection State Source
-  #############################################################################
+      - entity: input_boolean.itme_energikompas_ev_integration_enabled
+        name: Ekstern EV-integration
+        icon: mdi:car-electric
 
-  - entity: input_text.itme_energikompas_ev_tilsluttet_kilde
-    name: Kilde til tilslutningsstatus
-    icon: mdi:power-plug
+      - entity: input_select.itme_energikompas_ev_source_mode
+        name: Ekstern EV-datakilde
+        icon: mdi:source-branch
 
-  #############################################################################
-  # Battery State of Charge Source
-  #############################################################################
+      - type: section
+        label: Status
 
-  - entity: input_text.itme_energikompas_ev_batteriniveau_kilde
-    name: Kilde til batteriniveau
-    icon: mdi:battery
+      - entity: sensor.itme_energikompas_ev_source_status
+        name: Kildestatus
+        icon: mdi:heart-pulse
+
+      - entity: sensor.itme_energikompas_ev_source_reason
+        name: Kildeårsag
+        icon: mdi:information-outline
+
+
+  ###########################################################################
+  # ITME EV Bridge automatic control
+  #
+  # Only shown when external EV integration is enabled and ITME EV Bridge
+  # is selected.
+  ###########################################################################
+
+  - type: conditional
+    conditions:
+
+      - condition: state
+        entity: input_boolean.itme_energikompas_ev_integration_enabled
+        state: "on"
+
+      - condition: state
+        entity: input_select.itme_energikompas_ev_source_mode
+        state: "ITME EV Bridge"
+
+    card:
+      type: entities
+      title: Automatisk EV-styring
+      show_header_toggle: false
+      entities:
+
+        - entity: input_boolean.itme_energikompas_ev_control_enabled
+          name: Tillad automatisk START/STOP
+          icon: mdi:car-electric-outline
+
+        - type: section
+          label: EV Bridge control
+
+        - entity: sensor.itme_ev_control_authority
+          name: EV Bridge authority
+          icon: mdi:account-switch-outline
+
+        - entity: binary_sensor.itme_ev_control_start_available
+          name: START tilgængelig
+          icon: mdi:play-circle-outline
+
+        - entity: binary_sensor.itme_ev_control_stop_available
+          name: STOP tilgængelig
+          icon: mdi:stop-circle-outline
+
+
+  ###########################################################################
+  # Custom sources
+  ###########################################################################
+
+  - type: conditional
+    conditions:
+
+      - condition: state
+        entity: input_boolean.itme_energikompas_ev_integration_enabled
+        state: "on"
+
+      - condition: state
+        entity: input_select.itme_energikompas_ev_source_mode
+        state: "Custom"
+
+    card:
+      type: entities
+      title: Manuelle datakilder
+      show_header_toggle: false
+      entities:
+
+        - entity: input_text.itme_energikompas_ev_ladeeffekt_kilde
+          name: Kilde til ladeeffekt
+          icon: mdi:ev-station
+
+        - entity: input_text.itme_energikompas_ev_tilsluttet_kilde
+          name: Kilde til tilslutningsstatus
+          icon: mdi:power-plug
+
+        - entity: input_text.itme_energikompas_ev_batteriniveau_kilde
+          name: Kilde til batteriniveau
+          icon: mdi:battery

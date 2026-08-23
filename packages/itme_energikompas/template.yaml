@@ -1,6 +1,6 @@
 # =============================================================================
 # ITME EnergiKompas Template Entities
-# Version: 1.15.4
+# Version: 1.18.0
 # ITME EnergiKompas package/release: 1.24.0
 #
 # Indeholder ITME EnergiKompas state-baserede og trigger-baserede Template Entities.
@@ -39,6 +39,15 @@
 #            lifecycle entity as a planner trigger. Also removed a direct
 #            self-reference from the deadline binary-sensor icon template.
 #   1.15.4 - Version control
+#   1.16.0 - Added selectable external EV integration adapter with automatic
+#            ITME EV Bridge mapping and Custom source fallback.
+#   1.17.0 - Added normalized EV source health/readiness with source status
+#            and reason entities for ITME EV Bridge and Custom source modes.
+#   1.18.0 - Integrated EV charging requirement sources. ITME EV Bridge mode
+#            uses sensor.itme_ev_required_energy as the authoritative required
+#            battery energy; Custom or disabled external integration retains
+#            the existing manual EnergiKompas battery-capacity/charge-percent
+#            calculation. Required grid energy remains owned by EnergiKompas.
 # =============================================================================
 
 - sensor:
@@ -595,10 +604,198 @@
 
     #############################################################################
     # ITME EnergiKompas EV Data Abstraction
+    # Version: 3.0.0
     #
-    # These entities expose a stable ITME EnergiKompas interface regardless of which
-    # vehicle or charger integration supplies the original data.
+    # External EV integration layer.
+    #
+    # The public ITME EnergiKompas entities below remain stable regardless of
+    # which external EV system supplies the original data.
+    #
+    # Control:
+    #   input_boolean.itme_energikompas_ev_integration_enabled
+    #   input_select.itme_energikompas_ev_source_mode
+    #
+    # Source mode: ITME EV Bridge
+    #   Charging power: sensor.itme_ev_charging_power
+    #   Battery SOC:    sensor.itme_ev_soc
+    #   Plugged in:     binary_sensor.itme_ev_plugged_in
+    #   Bridge status:  sensor.itme_ev_bridge_status
+    #   Bridge ready:   binary_sensor.itme_ev_bridge_ready
+    #   Health reason:  sensor.itme_ev_bridge_health_reason
+    #
+    # Source mode: Custom
+    #   Existing input_text.itme_energikompas_ev_*_kilde helpers are used.
+    #
+    # Normalized source-health states:
+    #   disabled
+    #   ready
+    #   degraded
+    #   unavailable
+    #   fault
+    #   unknown
+    #
+    # Source-health policy:
+    #   - ITME EV Bridge owns its internal health semantics.
+    #   - Bridge healthy maps to ready.
+    #   - Bridge degraded remains usable and maps to degraded.
+    #   - Bridge unavailable/fault/unknown are not trusted by EnergiKompas.
+    #   - Custom charging-power and plugged-in sources are required.
+    #   - Custom battery SOC is recommended; if it is missing while the two
+    #     required sources are valid, source health is degraded but usable.
+    #
+    # Disabled:
+    #   The normalized EV data entities are unavailable.
     #############################################################################
+
+    #########################################################################
+    # EV Source Status
+    #########################################################################
+    - name: ITME EnergiKompas EV Source Status
+      default_entity_id: sensor.itme_energikompas_ev_source_status
+      unique_id: itme_energikompas_ev_source_status
+      icon: mdi:connection
+
+      state: >
+        {% set enabled =
+          is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+        %}
+        {% set mode = states('input_select.itme_energikompas_ev_source_mode') %}
+
+        {% if not enabled %}
+          disabled
+
+        {% elif mode == 'ITME EV Bridge' %}
+          {% set bridge_status = states('sensor.itme_ev_bridge_status') %}
+          {% set bridge_ready = states('binary_sensor.itme_ev_bridge_ready') %}
+
+          {% if bridge_status == 'healthy' and bridge_ready == 'on' %}
+            ready
+          {% elif bridge_status == 'degraded' and bridge_ready == 'on' %}
+            degraded
+          {% elif bridge_status == 'unavailable' %}
+            unavailable
+          {% elif bridge_status == 'fault' %}
+            fault
+          {% elif bridge_status == 'unknown'
+            or bridge_ready in ['unknown', 'unavailable'] %}
+            unknown
+          {% elif bridge_ready == 'off' %}
+            unavailable
+          {% else %}
+            unknown
+          {% endif %}
+
+        {% elif mode == 'Custom' %}
+          {% set power_source =
+            states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim
+          %}
+          {% set plugged_source =
+            states('input_text.itme_energikompas_ev_tilsluttet_kilde') | trim
+          %}
+          {% set battery_source =
+            states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim
+          %}
+
+          {% set power_ok =
+            power_source not in ['', 'unknown', 'unavailable']
+            and states(power_source) not in ['unknown', 'unavailable', 'none', '']
+          %}
+          {% set plugged_ok =
+            plugged_source not in ['', 'unknown', 'unavailable']
+            and states(plugged_source) not in ['unknown', 'unavailable', 'none', '']
+          %}
+          {% set battery_ok =
+            battery_source not in ['', 'unknown', 'unavailable']
+            and states(battery_source) not in ['unknown', 'unavailable', 'none', '']
+          %}
+
+          {% if power_ok and plugged_ok and battery_ok %}
+            ready
+          {% elif power_ok and plugged_ok %}
+            degraded
+          {% else %}
+            unavailable
+          {% endif %}
+
+        {% else %}
+          unknown
+        {% endif %}
+
+    #########################################################################
+    # EV Source Reason
+    #########################################################################
+    - name: ITME EnergiKompas EV Source Reason
+      default_entity_id: sensor.itme_energikompas_ev_source_reason
+      unique_id: itme_energikompas_ev_source_reason
+      icon: mdi:information-outline
+
+      state: >
+        {% set enabled =
+          is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+        %}
+        {% set mode = states('input_select.itme_energikompas_ev_source_mode') %}
+
+        {% if not enabled %}
+          external_ev_integration_disabled
+
+        {% elif mode == 'ITME EV Bridge' %}
+          {% set bridge_status = states('sensor.itme_ev_bridge_status') %}
+          {% set bridge_reason = states('sensor.itme_ev_bridge_health_reason') %}
+
+          {% if bridge_status == 'healthy' %}
+            none
+          {% elif bridge_reason not in ['unknown', 'unavailable', 'none', ''] %}
+            {{ bridge_reason }}
+          {% elif bridge_status == 'degraded' %}
+            bridge_degraded
+          {% elif bridge_status == 'unavailable' %}
+            bridge_unavailable
+          {% elif bridge_status == 'fault' %}
+            bridge_fault
+          {% else %}
+            bridge_unknown
+          {% endif %}
+
+        {% elif mode == 'Custom' %}
+          {% set power_source =
+            states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim
+          %}
+          {% set plugged_source =
+            states('input_text.itme_energikompas_ev_tilsluttet_kilde') | trim
+          %}
+          {% set battery_source =
+            states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim
+          %}
+
+          {% set power_ok =
+            power_source not in ['', 'unknown', 'unavailable']
+            and states(power_source) not in ['unknown', 'unavailable', 'none', '']
+          %}
+          {% set plugged_ok =
+            plugged_source not in ['', 'unknown', 'unavailable']
+            and states(plugged_source) not in ['unknown', 'unavailable', 'none', '']
+          %}
+          {% set battery_ok =
+            battery_source not in ['', 'unknown', 'unavailable']
+            and states(battery_source) not in ['unknown', 'unavailable', 'none', '']
+          %}
+
+          {% if not power_ok and not plugged_ok %}
+            custom_required_sources_unavailable
+          {% elif not power_ok %}
+            custom_charging_power_source_unavailable
+          {% elif not plugged_ok %}
+            custom_plugged_in_source_unavailable
+          {% elif not battery_ok %}
+            custom_battery_source_unavailable
+          {% else %}
+            none
+          {% endif %}
+
+        {% else %}
+          source_mode_unknown
+        {% endif %}
+
     #########################################################################
     # EV Charging Power
     #########################################################################
@@ -610,22 +807,45 @@
       unit_of_measurement: W
 
       availability: >
-        {% set source =
-            states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim %}
-        {{
-          source != ''
-          and states(source) not in ['unknown', 'unavailable', 'none', '']
-        }}
+        {% set status = states('sensor.itme_energikompas_ev_source_status') %}
+        {% set mode = states('input_select.itme_energikompas_ev_source_mode') %}
+
+        {% if status not in ['ready', 'degraded'] %}
+          {{ false }}
+        {% elif mode == 'ITME EV Bridge' %}
+          {{
+            states('sensor.itme_ev_charging_power')
+              not in ['unknown', 'unavailable', 'none', '']
+          }}
+        {% elif mode == 'Custom' %}
+          {% set source =
+            states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim
+          %}
+          {{
+            source not in ['', 'unknown', 'unavailable']
+            and states(source) not in ['unknown', 'unavailable', 'none', '']
+          }}
+        {% else %}
+          {{ false }}
+        {% endif %}
 
       state: >
-        {% set source =
-            states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim %}
-        {{ states(source) | float(0) }}
+        {% set mode = states('input_select.itme_energikompas_ev_source_mode') %}
 
-      #########################################################################
-      # EV Battery State of Charge
-      #########################################################################
+        {% if mode == 'ITME EV Bridge' %}
+          {{ states('sensor.itme_ev_charging_power') | float(0) }}
+        {% elif mode == 'Custom' %}
+          {% set source =
+            states('input_text.itme_energikompas_ev_ladeeffekt_kilde') | trim
+          %}
+          {{ states(source) | float(0) }}
+        {% else %}
+          {{ none }}
+        {% endif %}
 
+    #########################################################################
+    # EV Battery State of Charge
+    #########################################################################
     - name: ITME EnergiKompas EV Batteriniveau
       unique_id: itme_energikompas_ev_batteriniveau
       icon: mdi:battery
@@ -634,17 +854,41 @@
       unit_of_measurement: "%"
 
       availability: >
-        {% set source =
-            states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim %}
-        {{
-          source != ''
-          and states(source) not in ['unknown', 'unavailable', 'none', '']
-        }}
+        {% set status = states('sensor.itme_energikompas_ev_source_status') %}
+        {% set mode = states('input_select.itme_energikompas_ev_source_mode') %}
+
+        {% if status not in ['ready', 'degraded'] %}
+          {{ false }}
+        {% elif mode == 'ITME EV Bridge' %}
+          {{
+            states('sensor.itme_ev_soc')
+              not in ['unknown', 'unavailable', 'none', '']
+          }}
+        {% elif mode == 'Custom' %}
+          {% set source =
+            states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim
+          %}
+          {{
+            source not in ['', 'unknown', 'unavailable']
+            and states(source) not in ['unknown', 'unavailable', 'none', '']
+          }}
+        {% else %}
+          {{ false }}
+        {% endif %}
 
       state: >
-        {% set source =
-            states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim %}
-        {{ states(source) | float(0) | round(1) }}
+        {% set mode = states('input_select.itme_energikompas_ev_source_mode') %}
+
+        {% if mode == 'ITME EV Bridge' %}
+          {{ states('sensor.itme_ev_soc') | float(0) | round(1) }}
+        {% elif mode == 'Custom' %}
+          {% set source =
+            states('input_text.itme_energikompas_ev_batteriniveau_kilde') | trim
+          %}
+          {{ states(source) | float(0) | round(1) }}
+        {% else %}
+          {{ none }}
+        {% endif %}
 
     # ===========================================================================
     # ITME EnergiKompas – Connection Status
@@ -695,21 +939,45 @@
       device_class: plug
 
       availability: >
-        {% set source =
-            states('input_text.itme_energikompas_ev_tilsluttet_kilde') | trim %}
-        {{
-          source != ''
-          and states(source) not in ['unknown', 'unavailable', 'none', '']
-        }}
+        {% set status = states('sensor.itme_energikompas_ev_source_status') %}
+        {% set mode = states('input_select.itme_energikompas_ev_source_mode') %}
+
+        {% if status not in ['ready', 'degraded'] %}
+          {{ false }}
+        {% elif mode == 'ITME EV Bridge' %}
+          {{
+            states('binary_sensor.itme_ev_plugged_in')
+              not in ['unknown', 'unavailable', 'none', '']
+          }}
+        {% elif mode == 'Custom' %}
+          {% set source =
+            states('input_text.itme_energikompas_ev_tilsluttet_kilde') | trim
+          %}
+          {{
+            source not in ['', 'unknown', 'unavailable']
+            and states(source) not in ['unknown', 'unavailable', 'none', '']
+          }}
+        {% else %}
+          {{ false }}
+        {% endif %}
 
       state: >
-        {% set source =
-            states('input_text.itme_energikompas_ev_tilsluttet_kilde') | trim %}
-        {{
-          is_state(source, 'on')
-          or states(source) | lower
-            in ['connected', 'plugged_in', 'plugged in', 'tilsluttet', 'true']
-        }}
+        {% set mode = states('input_select.itme_energikompas_ev_source_mode') %}
+
+        {% if mode == 'ITME EV Bridge' %}
+          {{ is_state('binary_sensor.itme_ev_plugged_in', 'on') }}
+        {% elif mode == 'Custom' %}
+          {% set source =
+            states('input_text.itme_energikompas_ev_tilsluttet_kilde') | trim
+          %}
+          {{
+            is_state(source, 'on')
+            or states(source) | lower
+              in ['connected', 'plugged_in', 'plugged in', 'tilsluttet', 'true']
+          }}
+        {% else %}
+          {{ false }}
+        {% endif %}
 
 # =============================================================================
 # ITME EnergiKompas Trigger-based Template Sensors
@@ -1092,17 +1360,38 @@
 
 # =============================================================================
 # ITME EnergiKompas – EV Calculation Engine
-# Version: 1.0.0
+# Version: 2.0.0
 #
 # Formål:
-#   Beregner energibehov og estimeret ladetid ud fra brugerens EV-profil.
+#   Beregner nødvendigt energibehov og estimeret ladetid.
 #
-# Definition:
-#   "Oplad med 30 %" betyder, at der skal tilføres energi svarende til
-#   30 % af den konfigurerede batterikapacitet. Beregningen kræver derfor
-#   ikke adgang til bilens aktuelle State of Charge (SOC).
+# Ansvarsdeling:
+#
+#   ITME EV Bridge
+#     Ejer vehicle/charging requirement truth.
+#     Når ekstern EV-integration er aktiv og source mode er ITME EV Bridge,
+#     bruges sensor.itme_ev_required_energy som autoritativ nødvendig
+#     batterienergi.
+#
+#   ITME EnergiKompas
+#     Ejer planning truth.
+#     EnergiKompas omregner nødvendig batterienergi til nødvendig netenergi
+#     via den konfigurerede ladeeffektivitet. Charging Planner bruger derefter
+#     sensor.itme_energikompas_ev_noedvendig_netenergi til at vælge ladetid.
+#
+#   Manual / Custom
+#     Hvis ekstern EV-integration er deaktiveret, eller source mode er Custom,
+#     bevares den eksisterende manuelle EnergiKompas-beregning:
+#
+#       Batterienergi = batterikapacitet × "Oplad med" / 100
+#
+#     Custom mode får dermed ikke en skjult afhængighed af ITME EV Bridge.
 #
 # Input:
+#   input_boolean.itme_energikompas_ev_integration_enabled
+#   input_select.itme_energikompas_ev_source_mode
+#   sensor.itme_energikompas_ev_source_status
+#   sensor.itme_ev_required_energy
 #   input_number.itme_energikompas_ev_batterikapacitet
 #   input_number.itme_energikompas_ev_oplad_med
 #   input_number.itme_energikompas_ev_ladeeffektivitet
@@ -1111,9 +1400,16 @@
 #   binary_sensor.itme_energikompas_ev_ladeplan_gyldig
 #
 # Beregninger:
-#   Batterienergi = batterikapacitet × opladningsprocent / 100
-#   Netenergi     = batterienergi / (ladeeffektivitet / 100)
-#   Ladetid       = netenergi / maksimal AC-ladeeffekt
+#
+#   ITME EV Bridge mode:
+#     Batterienergi = sensor.itme_ev_required_energy
+#
+#   Manual / Custom mode:
+#     Batterienergi = batterikapacitet × opladningsprocent / 100
+#
+#   Begge modes:
+#     Netenergi = batterienergi / (ladeeffektivitet / 100)
+#     Ladetid   = netenergi / maksimal AC-ladeeffekt
 #
 # Output:
 #   sensor.itme_energikompas_ev_noedvendig_batterienergi
@@ -1122,15 +1418,15 @@
 #   binary_sensor.itme_energikompas_ev_kan_naa_deadline
 #
 # Regler:
-#   - Ugyldige eller utilgængelige input giver unavailable sensorer.
+#   - ITME EV Bridge mode falder ikke lydløst tilbage til manuel beregning,
+#     hvis sensor.itme_ev_required_energy er utilgængelig.
+#   - Bridge source status skal være ready eller degraded.
+#   - Manual / Custom beholder den eksisterende "Oplad med"-beregning.
 #   - Ladeeffektivitet og ladeeffekt skal være større end 0.
-#   - Deadline kan nås, når ladeplanen er gyldig og den estimerede ladetid
-#     er mindre end eller lig med tiden fra ladevinduets start til ladefristen.
 # =============================================================================
 
-# 2 sensorer:
+# 2 energisensorer:
 # device_class: energy
-# state_class: measurement
 - sensor:
     - name: ITME EnergiKompas EV Nødvendig Batterienergi
       default_entity_id: sensor.itme_energikompas_ev_noedvendig_batterienergi
@@ -1141,25 +1437,85 @@
       icon: mdi:car-battery
 
       availability: >
-        {{
-          states('input_number.itme_energikompas_ev_batterikapacitet')
-            not in ['unknown', 'unavailable', 'none', '']
-          and states('input_number.itme_energikompas_ev_oplad_med')
-            not in ['unknown', 'unavailable', 'none', '']
-          and states('input_number.itme_energikompas_ev_batterikapacitet') | float(0) > 0
-          and states('input_number.itme_energikompas_ev_oplad_med') | float(-1) >= 0
-        }}
+        {% set external_enabled =
+          is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+        %}
+        {% set mode =
+          states('input_select.itme_energikompas_ev_source_mode')
+        %}
+
+        {% if external_enabled and mode == 'ITME EV Bridge' %}
+          {{
+            states('sensor.itme_energikompas_ev_source_status')
+              in ['ready', 'degraded']
+            and states('sensor.itme_ev_required_energy')
+              not in ['unknown', 'unavailable', 'none', '']
+            and states('sensor.itme_ev_required_energy') | float(-1) >= 0
+          }}
+        {% else %}
+          {{
+            states('input_number.itme_energikompas_ev_batterikapacitet')
+              not in ['unknown', 'unavailable', 'none', '']
+            and states('input_number.itme_energikompas_ev_oplad_med')
+              not in ['unknown', 'unavailable', 'none', '']
+            and states('input_number.itme_energikompas_ev_batterikapacitet')
+              | float(0) > 0
+            and states('input_number.itme_energikompas_ev_oplad_med')
+              | float(-1) >= 0
+          }}
+        {% endif %}
 
       state: >
-        {% set capacity =
-          states('input_number.itme_energikompas_ev_batterikapacitet') | float(0)
+        {% set external_enabled =
+          is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
         %}
-        {% set charge_percent =
-          states('input_number.itme_energikompas_ev_oplad_med') | float(0)
+        {% set mode =
+          states('input_select.itme_energikompas_ev_source_mode')
         %}
-        {{ (capacity * charge_percent / 100) | round(2) }}
+
+        {% if external_enabled and mode == 'ITME EV Bridge' %}
+          {{ states('sensor.itme_ev_required_energy') | float(0) | round(2) }}
+        {% else %}
+          {% set capacity =
+            states('input_number.itme_energikompas_ev_batterikapacitet')
+              | float(0)
+          %}
+          {% set charge_percent =
+            states('input_number.itme_energikompas_ev_oplad_med')
+              | float(0)
+          %}
+          {{ (capacity * charge_percent / 100) | round(2) }}
+        {% endif %}
 
       attributes:
+        requirement_source: >
+          {% set external_enabled =
+            is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+          %}
+          {% set mode =
+            states('input_select.itme_energikompas_ev_source_mode')
+          %}
+          {% if external_enabled and mode == 'ITME EV Bridge' %}
+            ITME EV Bridge
+          {% elif external_enabled and mode == 'Custom' %}
+            Manual EnergiKompas (Custom mode)
+          {% else %}
+            Manual EnergiKompas
+          {% endif %}
+
+        source_entity: >
+          {% set external_enabled =
+            is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+          %}
+          {% set mode =
+            states('input_select.itme_energikompas_ev_source_mode')
+          %}
+          {% if external_enabled and mode == 'ITME EV Bridge' %}
+            sensor.itme_ev_required_energy
+          {% else %}
+            none
+          {% endif %}
+
         batterikapacitet_kwh: >
           {{
             states('input_number.itme_energikompas_ev_batterikapacitet')
@@ -1173,6 +1529,14 @@
               | float(0)
               | round(0)
           }}
+
+        bridge_required_energy_kwh: >
+          {% if states('sensor.itme_ev_required_energy')
+              not in ['unknown', 'unavailable', 'none', ''] %}
+            {{ states('sensor.itme_ev_required_energy') | float(0) | round(2) }}
+          {% else %}
+            {{ none }}
+          {% endif %}
 
     - name: ITME EnergiKompas EV Nødvendig Netenergi
       default_entity_id: sensor.itme_energikompas_ev_noedvendig_netenergi
@@ -3943,3 +4307,316 @@
             ITME EnergiKompas sender en ny anbefaling, når Charging Planner har oprettet
             en gyldig plan.
           {% endif %}
+
+# =============================================================================
+# ITME EnergiKompas – EV Control Diagnostics
+# Version: 1.2.0
+#
+# Entities:
+#   sensor.itme_energikompas_ev_control_status
+#   sensor.itme_energikompas_ev_control_reason
+#
+# Fault latch:
+#   input_select.itme_energikompas_ev_control_fault
+#
+# Current-state diagnostics:
+#   A latched START/STOP timeout is exposed as status "error" while the
+#   unresolved failure condition remains active.
+# =============================================================================
+
+- sensor:
+    ###########################################################################
+    # EV Control Status
+    ###########################################################################
+    - name: ITME EnergiKompas EV Control Status
+      default_entity_id: sensor.itme_energikompas_ev_control_status
+      unique_id: itme_energikompas_ev_control_status
+      icon: mdi:state-machine
+
+      state: >-
+        {% set integration_enabled =
+          is_state(
+            'input_boolean.itme_energikompas_ev_integration_enabled',
+            'on'
+          )
+        %}
+        {% set control_enabled =
+          is_state(
+            'input_boolean.itme_energikompas_ev_control_enabled',
+            'on'
+          )
+        %}
+        {% set bridge_mode =
+          is_state(
+            'input_select.itme_energikompas_ev_source_mode',
+            'ITME EV Bridge'
+          )
+        %}
+        {% set source_status =
+          states('sensor.itme_energikompas_ev_source_status')
+        %}
+        {% set ownership =
+          states('input_select.itme_energikompas_ev_control_ownership')
+        %}
+        {% set fault =
+          states('input_select.itme_energikompas_ev_control_fault')
+        %}
+        {% set desired =
+          is_state(
+            'binary_sensor.itme_energikompas_ev_ladning_anbefalet',
+            'on'
+          )
+        %}
+        {% set actual =
+          is_state('binary_sensor.itme_ev_charging', 'on')
+        %}
+
+        {% if not integration_enabled %}
+          disabled
+        {% elif not control_enabled %}
+          monitoring
+        {% elif not bridge_mode %}
+          unavailable
+        {% elif source_status not in ['ready', 'degraded'] %}
+          unavailable
+        {% elif fault in [
+          'start_request_timeout',
+          'stop_request_timeout'
+        ] %}
+          error
+        {% elif ownership == 'start_requested' %}
+          start_requested
+        {% elif ownership == 'stop_requested' %}
+          stop_requested
+        {% elif ownership == 'owned_charging' and actual %}
+          charging_owned
+        {% elif ownership == 'not_owned' and actual %}
+          manual_charging
+        {% elif desired and not actual %}
+          waiting_to_start
+        {% else %}
+          monitoring
+        {% endif %}
+
+      attributes:
+        ownership: >-
+          {{
+            states(
+              'input_select.itme_energikompas_ev_control_ownership'
+            )
+          }}
+
+        control_fault: >-
+          {{
+            states(
+              'input_select.itme_energikompas_ev_control_fault'
+            )
+          }}
+
+        desired_charging: >-
+          {{
+            is_state(
+              'binary_sensor.itme_energikompas_ev_ladning_anbefalet',
+              'on'
+            )
+          }}
+
+        actual_charging: >-
+          {{ is_state('binary_sensor.itme_ev_charging', 'on') }}
+
+        plugged_in: >-
+          {{ is_state('binary_sensor.itme_ev_plugged_in', 'on') }}
+
+        source_status: >-
+          {{ states('sensor.itme_energikompas_ev_source_status') }}
+
+        source_reason: >-
+          {{ states('sensor.itme_energikompas_ev_source_reason') }}
+
+        start_available: >-
+          {{
+            is_state(
+              'binary_sensor.itme_ev_control_start_available',
+              'on'
+            )
+          }}
+
+        stop_available: >-
+          {{
+            is_state(
+              'binary_sensor.itme_ev_control_stop_available',
+              'on'
+            )
+          }}
+
+        control_authority: >-
+          {{ states('sensor.itme_ev_control_authority') }}
+
+        bridge_control_status: >-
+          {{ states('sensor.itme_ev_control_status') }}
+
+    ###########################################################################
+    # EV Control Reason
+    ###########################################################################
+    - name: ITME EnergiKompas EV Control Reason
+      default_entity_id: sensor.itme_energikompas_ev_control_reason
+      unique_id: itme_energikompas_ev_control_reason
+      icon: mdi:information-outline
+
+      state: >-
+        {% set integration_enabled =
+          is_state(
+            'input_boolean.itme_energikompas_ev_integration_enabled',
+            'on'
+          )
+        %}
+        {% set control_enabled =
+          is_state(
+            'input_boolean.itme_energikompas_ev_control_enabled',
+            'on'
+          )
+        %}
+        {% set bridge_mode =
+          is_state(
+            'input_select.itme_energikompas_ev_source_mode',
+            'ITME EV Bridge'
+          )
+        %}
+        {% set source_status =
+          states('sensor.itme_energikompas_ev_source_status')
+        %}
+        {% set ownership =
+          states('input_select.itme_energikompas_ev_control_ownership')
+        %}
+        {% set fault =
+          states('input_select.itme_energikompas_ev_control_fault')
+        %}
+        {% set desired =
+          is_state(
+            'binary_sensor.itme_energikompas_ev_ladning_anbefalet',
+            'on'
+          )
+        %}
+        {% set actual =
+          is_state('binary_sensor.itme_ev_charging', 'on')
+        %}
+        {% set plugged =
+          is_state('binary_sensor.itme_ev_plugged_in', 'on')
+        %}
+        {% set start_available =
+          is_state(
+            'binary_sensor.itme_ev_control_start_available',
+            'on'
+          )
+        %}
+        {% set stop_available =
+          is_state(
+            'binary_sensor.itme_ev_control_stop_available',
+            'on'
+          )
+        %}
+        {% set authority =
+          states('sensor.itme_ev_control_authority')
+        %}
+
+        {% if not integration_enabled %}
+          external_ev_integration_disabled
+
+        {% elif not control_enabled %}
+          automatic_control_disabled
+
+        {% elif not bridge_mode %}
+          itme_ev_bridge_not_selected
+
+        {% elif source_status not in ['ready', 'degraded'] %}
+          ev_source_unavailable
+
+        {% elif fault == 'start_request_timeout' %}
+          start_request_timeout
+
+        {% elif fault == 'stop_request_timeout' %}
+          stop_request_timeout
+
+        {% elif authority in [
+          'unknown',
+          'unavailable',
+          'disabled'
+        ] %}
+          control_authority_unavailable
+
+        {% elif ownership == 'start_requested' %}
+          waiting_for_start_confirmation
+
+        {% elif ownership == 'stop_requested' %}
+          waiting_for_stop_confirmation
+
+        {% elif ownership == 'owned_charging' and actual %}
+          charging_started_by_energikompas
+
+        {% elif ownership == 'not_owned' and actual %}
+          charging_not_owned
+
+        {% elif desired and not plugged %}
+          vehicle_not_plugged_in
+
+        {% elif desired and not actual and not start_available %}
+          start_control_unavailable
+
+        {% elif desired and not actual %}
+          waiting_for_charging_request
+
+        {% elif not desired
+          and actual
+          and ownership == 'owned_charging'
+          and not stop_available %}
+          stop_control_unavailable
+
+        {% elif not desired and not actual %}
+          waiting_for_plan
+
+        {% else %}
+          monitoring
+        {% endif %}
+
+      attributes:
+        status: >-
+          {{ states('sensor.itme_energikompas_ev_control_status') }}
+
+        ownership: >-
+          {{
+            states(
+              'input_select.itme_energikompas_ev_control_ownership'
+            )
+          }}
+
+        control_fault: >-
+          {{
+            states(
+              'input_select.itme_energikompas_ev_control_fault'
+            )
+          }}
+
+        source_status: >-
+          {{ states('sensor.itme_energikompas_ev_source_status') }}
+
+        bridge_control_status: >-
+          {{ states('sensor.itme_ev_control_status') }}
+
+        control_authority: >-
+          {{ states('sensor.itme_ev_control_authority') }}
+
+        start_available: >-
+          {{
+            is_state(
+              'binary_sensor.itme_ev_control_start_available',
+              'on'
+            )
+          }}
+
+        stop_available: >-
+          {{
+            is_state(
+              'binary_sensor.itme_ev_control_stop_available',
+              'on'
+            )
+          }}

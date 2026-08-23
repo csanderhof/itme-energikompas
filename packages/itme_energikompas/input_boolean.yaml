@@ -1,4 +1,49 @@
 ###############################################################################
+# ITME EnergiKompas – Input Booleans
+###############################################################################
+
+###############################################################################
+# External EV Integration
+#
+# Master switch for the ITME EnergiKompas external EV integration layer.
+#
+# OFF:
+#   ITME EnergiKompas shall not use external EV source data for planning or
+#   EV-derived logic.
+#
+# ON:
+#   EV data may be consumed according to
+#   input_select.itme_energikompas_ev_source_mode.
+#
+# Default:
+#   Home Assistant restores the previous state after restart.
+#
+# Version:
+#   1.0.2
+#
+# Change History:
+#   1.0.0 - Added EV integration master switch.
+#   1.0.1 - Renamed user-facing label to "Ekstern EV-integration".
+#   1.0.2 - Removed fixed initial state so Home Assistant restores the user's
+#           previous setting after restart.
+###############################################################################
+
+itme_energikompas_ev_integration_enabled:
+  name: Ekstern EV-integration
+  icon: mdi:car-electric
+
+###############################################################################
+# EV Automatic Control
+#
+# Separate opt-in switch for physical START/STOP control.
+# No fixed initial state is configured; Home Assistant restores user state.
+###############################################################################
+
+itme_energikompas_ev_control_enabled:
+  name: Automatisk EV-styring
+  icon: mdi:car-electric-outline
+
+###############################################################################
 # ITME EnergiKompas – bilens tilgængelighedsplan
 #
 # Angiver hvilke ugedage der skal indgå i ladeplanlægningen.
@@ -33,7 +78,6 @@ itme_energikompas_plan_soendag_aktiv:
   name: Søndag aktiv
   icon: mdi:calendar-check
 
-
 ###############################################################################
 # ITME EnergiKompas
 # Section: Notifications
@@ -67,7 +111,8 @@ itme_energikompas_notification_meter_offline:
 # Delivery:
 #   These helpers select WHAT may be sent.
 #
-#   The shared ITME EnergiKompas notification settings determine HOW messages are sent:
+#   The shared ITME EnergiKompas notification settings determine HOW messages
+#   are sent:
 #
 #   - input_boolean.itme_energikompas_notification_enable
 #   - input_select.itme_energikompas_notification_method
@@ -111,31 +156,25 @@ itme_energikompas_notification_cheapest_charge:
   name: Billigste ladetid
   icon: mdi:ev-station
 
-
 itme_energikompas_notify_n1001_ladeplan_beregnet:
   name: Ladeplan beregnet
   icon: mdi:calendar-check
-
 
 itme_energikompas_notify_n1002_opladning_start:
   name: Opladning bør starte
   icon: mdi:play-circle-outline
 
-
 itme_energikompas_notify_n1003_opladning_stop:
   name: Opladning bør stoppe
   icon: mdi:stop-circle-outline
-
 
 itme_energikompas_notify_n1004_deadline_umulig:
   name: Deadline kan ikke nås
   icon: mdi:clock-alert-outline
 
-
 itme_energikompas_notify_n1005_mangler_morgendagens_priser:
   name: Morgendagens priser mangler
   icon: mdi:calendar-alert
-
 
 itme_energikompas_notify_n1006_ladeplan_genberegnet:
   name: Ladeplan genberegnet

@@ -5,31 +5,60 @@
 #   Shows the most important current electricity information.
 #
 # Version:
-#   1.0.0
+#   1.1.0
 ###############################################################################
-
-type: grid
-columns: 3
-square: false
+type: vertical-stack
 
 cards:
-  - type: tile
-    entity: sensor.itme_energikompas_aktuel_elpris
-    name: Aktuel elpris
-    icon: mdi:cash
-    vertical: true
-    hide_state: false
+  - type: grid
+    columns: 3
+    square: false
 
-  - type: tile
-    entity: sensor.itme_energikompas_aktuelt_effektforbrug
-    name: Effektforbrug
-    icon: mdi:flash
-    vertical: true
-    hide_state: false
+    cards:
+      - type: tile
+        entity: sensor.itme_energikompas_aktuel_elpris
+        name: Aktuel elpris
+        icon: mdi:cash
+        vertical: true
+        hide_state: false
 
-  - type: tile
-    entity: sensor.itme_energikompas_belastning
-    name: Belastning
-    icon: mdi:gauge
-    vertical: true
-    hide_state: false
+      - type: tile
+        entity: sensor.itme_energikompas_aktuelt_effektforbrug
+        name: Effektforbrug
+        icon: mdi:flash
+        vertical: true
+        hide_state: false
+
+      - type: tile
+        entity: sensor.itme_energikompas_belastning
+        name: Belastning
+        icon: mdi:gauge
+        vertical: true
+        hide_state: false
+
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: input_boolean.itme_energikompas_ev_integration_enabled
+        state: "on"
+      - condition: state
+        entity: input_select.itme_energikompas_ev_source_mode
+        state: "ITME EV Bridge"
+    card:
+      type: entities
+      title: Autopilot-status
+      show_header_toggle: false
+      entities:
+        - entity: sensor.itme_energikompas_ev_control_status
+          name: Control-status
+          icon: mdi:state-machine
+        - entity: sensor.itme_energikompas_ev_control_reason
+          name: Control-årsag
+          icon: mdi:information-outline
+        - entity: binary_sensor.itme_energikompas_ev_ladning_anbefalet
+          name: EnergiKompas ønsker opladning
+          icon: mdi:ev-station
+        - entity: binary_sensor.itme_ev_charging
+          name: Bilen lader
+          icon: mdi:battery-charging
+
