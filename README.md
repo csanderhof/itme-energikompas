@@ -80,8 +80,9 @@ Typical decision states include:
 - `CHARGING_RECOMMENDED`
 - `PLAN_COMPLETED`
 
-ITME EnergiKompas currently provides charging recommendations and does not directly
-control the physical EV charger.
+ITME EnergiKompas can optionally turn charging recommendations into automatic START/STOP
+control when ITME EV Bridge is selected as the EV source and automatic EV control is enabled.
+Physical charger/vehicle control remains behind the ITME EV Bridge public control contract.
 
 ### Intelligent Notifications
 
@@ -116,14 +117,15 @@ script.itme_energikompas_send_notification
 
 ### Dashboard
 
-ITME EnergiKompas includes a modular YAML dashboard containing six primary views:
+ITME EnergiKompas includes a modular YAML dashboard containing seven primary views:
 
-1. System Status
-2. Diagnostics
-3. Health
-4. Energy
-5. EV
-6. Settings
+1. Overview
+2. System Status
+3. Diagnostics
+4. Health
+5. Energy
+6. EV
+7. Settings
 
 The dashboard is separated from the backend package and communicates with
 ITME EnergiKompas through stable ITME EnergiKompas entities.
@@ -271,15 +273,17 @@ input_select.itme_energikompas_nordpool_area
 The actual Nord Pool source entities are mapped through ITME EnergiKompas configuration
 helpers rather than being hard-coded into the dashboard.
 
-### 5. Configure EV sources
+### 5. Configure EV integration
 
-If EV functionality is required, configure the source entities for:
+EV integration is optional. In the Setup dashboard, enable external EV integration and select:
 
 ```text
-input_text.itme_energikompas_ev_batteriniveau_kilde
-input_text.itme_energikompas_ev_tilsluttet_kilde
-input_text.itme_energikompas_ev_ladeeffekt_kilde
+ITME EV Bridge
+Custom
 ```
+
+`Custom` uses the configurable source helpers. `ITME EV Bridge` uses the normalized Bridge
+contract and can additionally provide required-energy data and optional automatic charging control.
 
 ### 6. Validate Home Assistant
 
@@ -406,10 +410,22 @@ without depending directly on installation-specific Nord Pool entity IDs.
 
 ## EV Configuration
 
-ITME EnergiKompas uses a configurable abstraction layer between external EV integrations
-and its internal EV logic.
+External EV integration is optional and is controlled by:
 
-Configure the source entities using:
+```text
+input_boolean.itme_energikompas_ev_integration_enabled
+input_select.itme_energikompas_ev_source_mode
+```
+
+The supported operating modes are:
+
+| Mode | EV telemetry | Required battery energy | Automatic control |
+|---|---|---|---|
+| External EV integration disabled | Unavailable | Manual EnergiKompas calculation | No |
+| `Custom` | Configurable Home Assistant entities | Manual EnergiKompas calculation | No |
+| `ITME EV Bridge` | Normalized ITME EV Bridge entities | `sensor.itme_ev_required_energy` | Optional |
+
+Custom mode maps sources through:
 
 ```text
 input_text.itme_energikompas_ev_batteriniveau_kilde
@@ -417,7 +433,7 @@ input_text.itme_energikompas_ev_tilsluttet_kilde
 input_text.itme_energikompas_ev_ladeeffekt_kilde
 ```
 
-ITME EnergiKompas then exposes normalized entities including:
+Both Custom and Bridge modes expose the stable EnergiKompas telemetry interface:
 
 ```text
 sensor.itme_energikompas_ev_batteriniveau
@@ -425,18 +441,46 @@ binary_sensor.itme_energikompas_ev_tilsluttet
 sensor.itme_energikompas_ev_ladeeffekt
 ```
 
-Vehicle parameters are configured using helpers such as:
+Source readiness is exposed through:
 
 ```text
-input_number.itme_energikompas_ev_batterikapacitet
-input_number.itme_energikompas_ev_ladeeffekt
-input_number.itme_energikompas_ev_ladeeffektivitet
-input_number.itme_energikompas_ev_oplad_med
+sensor.itme_energikompas_ev_source_status
+sensor.itme_energikompas_ev_source_reason
 ```
 
-This design means the ITME EnergiKompas charging logic does not need to know whether the
-original information comes from a vehicle integration, charger integration, or
-another Home Assistant entity.
+When external EV integration is disabled, telemetry becomes unavailable by design while the
+manual Charging Planner remains usable.
+
+In Custom mode, required battery energy continues to use the configured battery capacity and
+`input_number.itme_energikompas_ev_oplad_med`. In ITME EV Bridge mode, a healthy Bridge supplies
+the charging requirement through `sensor.itme_ev_required_energy`. EnergiKompas normalizes both
+paths as `sensor.itme_energikompas_ev_noedvendig_batterienergi`, so the downstream planner does
+not need to know which source supplied the requirement.
+
+Automatic charging control is available only through the ITME EV Bridge control contract and is
+enabled separately with:
+
+```text
+input_boolean.itme_energikompas_ev_control_enabled
+```
+
+The control path is:
+
+```text
+Charging Planner
+      ↓
+Decision Engine
+      ↓
+binary_sensor.itme_energikompas_ev_ladning_anbefalet
+      ↓
+EnergiKompas Control State Machine
+      ↓
+ITME EV Bridge public control contract
+      ↓
+START / STOP
+```
+
+EnergiKompas therefore remains independent of a specific charger or vehicle control integration.
 
 ---
 
@@ -528,9 +572,10 @@ PLAN_COMPLETED
 The engine evaluates relevant planner changes and periodically reevaluates the
 current charging state.
 
-ITME EnergiKompas does not currently use this decision to directly switch a physical
-charger. The decision is exposed as a stable Home Assistant entity that can be
-used by dashboards, notifications, and future automation layers.
+The decision is exposed as a stable Home Assistant entity for dashboards and notifications.
+When ITME EV Bridge automatic control is enabled, the control state machine also consumes this
+decision and requests START/STOP through the Bridge public control contract. EnergiKompas does
+not directly depend on a charger-specific control service.
 
 See:
 
@@ -613,15 +658,16 @@ Its main entry point is:
 dashboard/dashboard.yaml
 ```
 
-The dashboard currently contains six views:
+The dashboard currently contains seven views:
 
 ```text
-01_system_status.yaml
-02_diagnostics.yaml
-03_health.yaml
-04_energy.yaml
-05_ev.yaml
-06_settings.yaml
+01_overview.yaml
+02_system_status.yaml
+03_diagnostics.yaml
+04_health.yaml
+05_energy.yaml
+06_ev.yaml
+07_settings.yaml
 ```
 
 Reusable cards are stored under:

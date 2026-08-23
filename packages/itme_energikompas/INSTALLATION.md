@@ -231,7 +231,7 @@ Verify:
 
 -   ITME EnergiKompas appears in the sidebar
 -   the dashboard opens without YAML errors
--   the System Status, Diagnostics, Health, Energy, EV, and Setup views
+-   the Overview, System Status, Diagnostics, Health, Energy, EV, and Setup views
     load
 -   ITME EnergiKompas helpers exist under Developer Tools → States
 
@@ -491,15 +491,38 @@ enabled.
 
 # 8. EV / Charging Planner setup
 
-The EV functionality is optional.
+EV functionality is optional. The Charging Planner can operate without an external EV
+integration, while live telemetry and automatic START/STOP control can be added when required.
 
-The current Charging Planner calculates and recommends charging
-schedules. It does **not** directly start or stop the vehicle or
-charger.
+## 8.1 Choose the EV integration mode
 
-## 8.1 Charging Planner inputs
+Use the Setup dashboard to control:
 
-The calculation engine uses these helpers:
+``` text
+input_boolean.itme_energikompas_ev_integration_enabled
+input_select.itme_energikompas_ev_source_mode
+```
+
+The supported modes are:
+
+| Mode | EV telemetry | Required battery energy | Automatic control |
+|---|---|---|---|
+| External EV integration disabled | unavailable | Manual EnergiKompas calculation | No |
+| `Custom` | Configurable Home Assistant entities | Manual EnergiKompas calculation | No |
+| `ITME EV Bridge` | Normalized Bridge entities | `sensor.itme_ev_required_energy` | Optional |
+
+Source readiness can be verified with:
+
+``` text
+sensor.itme_energikompas_ev_source_status
+sensor.itme_energikompas_ev_source_reason
+```
+
+A correctly configured active source should normally report `ready` and `none`.
+
+## 8.2 Manual Charging Planner inputs
+
+The manual calculation path uses:
 
 ``` text
 input_number.itme_energikompas_ev_batterikapacitet
@@ -508,54 +531,23 @@ input_number.itme_energikompas_ev_ladeeffektivitet
 input_number.itme_energikompas_ev_ladeeffekt
 ```
 
-Configured ranges in the package are:
+`itme_energikompas_ev_oplad_med` means percentage points of configured battery capacity to add;
+it is not a target SoC. Required battery energy is therefore battery capacity × charge-by / 100.
 
-  Setting                      Range       Default/initial value
-  --------------------- ------------ ---------------------------
-  Battery capacity        1--200 kWh                      60 kWh
-  Charge by                 0--100 %   no explicit initial value
-  Charging efficiency      70--100 %                        92 %
-  AC charging power         1--22 kW                      3.6 kW
+This manual required-energy path is used when external EV integration is disabled and in
+`Custom` mode. Charging efficiency and configured AC charging power remain downstream planner
+inputs regardless of the required-energy source.
 
-### Important: "Charge by" is not target SoC
+## 8.3 Weekly charging schedule
 
-`itme_energikompas_ev_oplad_med` means the percentage points of configured battery
-capacity to add during the next planned session.
+Configure the relevant days and schedule values: day enabled/disabled, available from, available
+until, and charged-by/deadline. The planner combines the resulting charging window with the
+required charging duration and available Nord Pool price data.
 
-Required battery energy is calculated as:
+## 8.4 Custom EV source mapping
 
-``` text
-battery capacity × charge-by percentage / 100
-```
-
-For example:
-
-``` text
-60 kWh × 40 % = 24 kWh
-```
-
-The current live battery SoC is not used in this calculation.
-
-Required grid energy is then calculated from the configured charging
-efficiency, and estimated charging time uses the configured AC charging
-power.
-
-## 8.2 Weekly charging schedule
-
-Configure the relevant days and the schedule values for each day:
-
--   day enabled/disabled
--   available from
--   available until
--   charged by / deadline
-
-The Charging Planner combines the required charging duration with this
-window and available price data.
-
-## 8.3 Live EV entity mapping
-
-ITME EnergiKompas provides a stable abstraction over vehicle/charger integrations
-through:
+Select `Custom` when existing Home Assistant vehicle/charger entities should provide live
+telemetry. Configure:
 
 ``` text
 input_text.itme_energikompas_ev_batteriniveau_kilde
@@ -563,67 +555,127 @@ input_text.itme_energikompas_ev_ladeeffekt_kilde
 input_text.itme_energikompas_ev_tilsluttet_kilde
 ```
 
-These create stable ITME EnergiKompas entities for battery level, live charging
-power, and connection state.
-
-### Battery source
-
-The source should provide a numerical battery percentage.
-
-### Charging-power source
-
-The current abstraction expects the source value in **watts (W)**.
-
-If your integration reports kW, do not assume ITME EnergiKompas will automatically
-convert it.
-
-### Connected source
-
-ITME EnergiKompas interprets the following source states as connected:
+These feed the stable EnergiKompas entities:
 
 ``` text
-on
-connected
-plugged_in
-plugged in
-tilsluttet
-true
+sensor.itme_energikompas_ev_batteriniveau
+sensor.itme_energikompas_ev_ladeeffekt
+binary_sensor.itme_energikompas_ev_tilsluttet
 ```
 
-`unknown`, `unavailable`, `none`, or an empty state makes the ITME EnergiKompas
-connection entity unavailable.
+Custom telemetry does not transfer charging-requirement authority or automatic control to the
+external integration.
 
-The live EV sources are not the inputs used to calculate required
-charging energy. The connected source is useful for status and the daily
-energy summary.
+## 8.5 ITME EV Bridge
 
-## 8.4 Recalculate the plan
-
-After configuring the EV values, weekly schedule, tariffs, and Nord Pool
-data, use:
+Select `ITME EV Bridge` when the separately installed Bridge provides the normalized EV contract.
+A healthy Bridge supplies telemetry and the required charging energy. Verify, as applicable:
 
 ``` text
-input_button.itme_energikompas_ev_genberegn_ladeplan
+sensor.itme_ev_bridge_status
+binary_sensor.itme_ev_bridge_ready
+sensor.itme_ev_required_energy
+binary_sensor.itme_ev_plugged_in
+binary_sensor.itme_ev_charging
+sensor.itme_ev_charging_power
 ```
 
-Then verify, as applicable:
+EnergiKompas then exposes the selected charging requirement through:
+
+``` text
+sensor.itme_energikompas_ev_noedvendig_batterienergi
+```
+
+Its `requirement_source` attribute can be used to verify whether the value came from manual
+EnergiKompas configuration or ITME EV Bridge.
+
+## 8.6 Required-energy and planner validation
+
+The normalized calculation chain is:
+
+``` text
+Required battery energy
+        ↓
+Charging efficiency
+        ↓
+Required grid energy
+        ↓
+AC charging power
+        ↓
+Estimated charging time
+        ↓
+Charging window + Nord Pool prices
+        ↓
+Charging Planner
+```
+
+Verify:
 
 ``` text
 sensor.itme_energikompas_ev_noedvendig_batterienergi
 sensor.itme_energikompas_ev_noedvendig_netenergi
 sensor.itme_energikompas_ev_estimeret_ladetid
-sensor.itme_energikompas_ev_ladevindue_start
-sensor.itme_energikompas_ev_ladefrist
 sensor.itme_energikompas_ev_planlagt_ladestart
 sensor.itme_energikompas_ev_planlagt_ladeslut
 sensor.itme_energikompas_ev_estimeret_ladepris
-sensor.itme_energikompas_ev_gennemsnitlig_ladepris
 sensor.itme_energikompas_ev_planstatus
 sensor.itme_energikompas_ev_beslutning
-binary_sensor.itme_energikompas_ev_ladeplan_gyldig
-binary_sensor.itme_energikompas_ev_ladeplan_klar
-binary_sensor.itme_energikompas_ev_kan_naa_deadline
+binary_sensor.itme_energikompas_ev_ladning_anbefalet
 ```
+
+## 8.7 Optional automatic START/STOP control
+
+Automatic control requires `ITME EV Bridge` mode and is enabled separately with:
+
+``` text
+input_boolean.itme_energikompas_ev_control_enabled
+```
+
+EnergiKompas does not call a charger-specific service directly. The control path is:
+
+``` text
+Charging Planner → Decision Engine → Control State Machine
+        → ITME EV Bridge public control contract → START / STOP
+```
+
+Before enabling automatic control, verify:
+
+``` text
+sensor.itme_ev_control_status
+binary_sensor.itme_ev_control_start_available
+binary_sensor.itme_ev_control_stop_available
+```
+
+EnergiKompas diagnostics are exposed through:
+
+``` text
+sensor.itme_energikompas_ev_control_status
+sensor.itme_energikompas_ev_control_reason
+```
+
+The helpers below belong to the internal control state machine and should not normally be changed
+manually:
+
+``` text
+input_select.itme_energikompas_ev_control_ownership
+input_select.itme_energikompas_ev_control_fault
+```
+
+When EnergiKompas starts a planned charging session it may take ownership while charging and
+release ownership after the planned stop. Charging that was already active without EnergiKompas
+ownership is treated as manual/external charging rather than automatically claimed.
+
+## 8.8 Recalculate and validate the plan
+
+Use:
+
+``` text
+input_button.itme_energikompas_ev_genberegn_ladeplan
+```
+
+Then verify the planner and decision entities above. If automatic control is enabled, also verify
+that control status/reason agree with the recommendation, plug state, actual charging state, and
+Bridge control availability.
 
 ------------------------------------------------------------------------
 
@@ -692,29 +744,36 @@ For mobile push:
 ## 9.4 ITME EnergiKompas EV Ready --- optional
 
 ``` text
-[ ] Battery capacity configured
-[ ] Charge-by percentage configured
+[ ] Required-energy path selected and numerical
 [ ] Charging efficiency configured
 [ ] AC charging power configured
 [ ] Relevant weekly schedule enabled
 [ ] Availability window configured
 [ ] Deadline configured
 [ ] Nord Pool validation passes
-[ ] Required battery energy is numerical
 [ ] Required grid energy is numerical
 [ ] Estimated charging time is numerical
-[ ] Charging window is valid
 [ ] Planner produces a meaningful plan/status
 [ ] Decision Engine produces a meaningful decision
 ```
 
-Optional live EV data:
+When external EV integration is enabled:
 
 ``` text
-[ ] Battery source mapped
-[ ] Charging-power source mapped
-[ ] Connected source mapped
-[ ] Live values are plausible
+[ ] EV source mode selected
+[ ] sensor.itme_energikompas_ev_source_status = ready
+[ ] Battery/charging/connection telemetry is plausible
+```
+
+For ITME EV Bridge automatic control:
+
+``` text
+[ ] ITME EV Bridge is ready
+[ ] Start control is available
+[ ] Stop control is available
+[ ] Automatic EV control enabled only after validation
+[ ] sensor.itme_energikompas_ev_control_status is meaningful
+[ ] sensor.itme_energikompas_ev_control_reason is consistent with current state
 ```
 
 ------------------------------------------------------------------------

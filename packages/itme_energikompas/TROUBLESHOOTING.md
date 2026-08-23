@@ -503,12 +503,35 @@ Do not clear these values before recording them for troubleshooting.
 
 ---
 
-# 10. EV source mapping
+# 10. EV integration, source health and required energy
 
-ITME EnergiKompas does not require hardcoded entities from a specific vehicle
-integration.
+Start with the integration selectors:
 
-Instead it uses:
+```text
+input_boolean.itme_energikompas_ev_integration_enabled
+input_select.itme_energikompas_ev_source_mode
+```
+
+Then inspect:
+
+```text
+sensor.itme_energikompas_ev_source_status
+sensor.itme_energikompas_ev_source_reason
+```
+
+Expected behaviour:
+
+```text
+Integration disabled → source_status = disabled
+Healthy selected source → source_status = ready
+```
+
+When integration is disabled, normalized live telemetry becoming unavailable is intentional. The
+manual Charging Planner can continue to calculate required energy.
+
+## 10.1 Custom mode
+
+Custom mode maps:
 
 ```text
 input_text.itme_energikompas_ev_batteriniveau_kilde
@@ -516,7 +539,7 @@ input_text.itme_energikompas_ev_tilsluttet_kilde
 input_text.itme_energikompas_ev_ladeeffekt_kilde
 ```
 
-These feed ITME EnergiKompas's stable abstraction entities:
+into:
 
 ```text
 sensor.itme_energikompas_ev_batteriniveau
@@ -524,32 +547,50 @@ binary_sensor.itme_energikompas_ev_tilsluttet
 sensor.itme_energikompas_ev_ladeeffekt
 ```
 
-If a vehicle integration changes an entity ID, change the relevant source
-helper instead of editing ITME EnergiKompas templates.
+If a source entity ID changes, update the helper instead of modifying the normalized templates.
+Verify units as well as numerical values.
 
-Check:
+## 10.2 ITME EV Bridge mode
 
-```bash
-grep -RniE \
-'itme_energikompas_ev_batteriniveau_kilde|itme_energikompas_ev_tilsluttet_kilde|itme_energikompas_ev_ladeeffekt_kilde' \
-/config/packages/itme_energikompas \
-2>/dev/null
-```
-
-For charging power, verify that the source uses the unit expected by the
-ITME EnergiKompas abstraction.
-
-A source unit mismatch can produce a numerically valid but incorrect value.
-
----
-
-# 11. Charging Planner / Decision Engine
-
-Troubleshoot the planner from the bottom up:
+Check the Bridge contract before modifying EnergiKompas:
 
 ```text
-EV configuration
-       ↓
+sensor.itme_ev_bridge_status
+binary_sensor.itme_ev_bridge_ready
+sensor.itme_ev_required_energy
+binary_sensor.itme_ev_plugged_in
+binary_sensor.itme_ev_charging
+sensor.itme_ev_charging_power
+```
+
+If Bridge readiness is unhealthy, solve the Bridge/source problem first.
+
+## 10.3 Required EV energy
+
+Always inspect:
+
+```text
+sensor.itme_energikompas_ev_noedvendig_batterienergi
+```
+
+and its `requirement_source` and `source_entity` attributes.
+
+Expected authority is:
+
+```text
+External EV disabled / Custom → Manual EnergiKompas
+ITME EV Bridge ready          → sensor.itme_ev_required_energy
+```
+
+A difference between the manual battery-capacity/charge-by calculation and
+`sensor.itme_ev_required_energy` is therefore not automatically an error. It can indicate that
+different requirement authorities are being compared.
+
+# 11. Charging Planner / Decision Engine / automatic control
+
+Troubleshoot from the bottom up:
+
+```text
 Required battery energy
        ↓
 Required grid energy
@@ -563,9 +604,13 @@ Nord Pool prices
 Charging Planner
        ↓
 Decision Engine
+       ↓
+Optional control state machine
+       ↓
+ITME EV Bridge control contract
 ```
 
-Check in this order:
+Check planner entities:
 
 ```text
 sensor.itme_energikompas_ev_noedvendig_batterienergi
@@ -573,43 +618,85 @@ sensor.itme_energikompas_ev_noedvendig_netenergi
 sensor.itme_energikompas_ev_estimeret_ladetid
 sensor.itme_energikompas_ev_ladevindue_start
 sensor.itme_energikompas_ev_ladefrist
-sensor.itme_energikompas_nordpool_prisdata_i_dag
-sensor.itme_energikompas_nordpool_prisdata_i_morgen
 binary_sensor.itme_energikompas_ev_ladeplan_gyldig
 binary_sensor.itme_energikompas_ev_ladeplan_klar
 sensor.itme_energikompas_ev_planstatus
 sensor.itme_energikompas_ev_beslutning
+binary_sensor.itme_energikompas_ev_ladning_anbefalet
 ```
 
-Planner configuration includes:
+A valid `DEADLINE_IMPOSSIBLE` decision is not itself a planner failure.
+
+## 11.1 Automatic control prerequisites
+
+Automatic control requires:
 
 ```text
-input_number.itme_energikompas_ev_batterikapacitet
-input_number.itme_energikompas_ev_oplad_med
-input_number.itme_energikompas_ev_ladeeffektivitet
-input_number.itme_energikompas_ev_ladeeffekt
+input_boolean.itme_energikompas_ev_integration_enabled = on
+input_select.itme_energikompas_ev_source_mode = ITME EV Bridge
+input_boolean.itme_energikompas_ev_control_enabled = on
+sensor.itme_energikompas_ev_source_status = ready
 ```
 
-A valid decision that charging cannot meet the deadline is not a planner
-failure.
-
-The current decision code is:
+Also check the Bridge control contract:
 
 ```text
-DEADLINE_IMPOSSIBLE
+sensor.itme_ev_control_status
+binary_sensor.itme_ev_control_start_available
+binary_sensor.itme_ev_control_stop_available
 ```
+
+## 11.2 EnergiKompas control diagnostics
+
+Inspect:
+
+```text
+sensor.itme_energikompas_ev_control_status
+sensor.itme_energikompas_ev_control_reason
+```
+
+Interpret status and reason together. For example, a recommendation to charge while the vehicle
+is unplugged can legitimately produce a waiting state with a reason such as
+`vehicle_not_plugged_in`; repeated START attempts should not be used to hide that prerequisite.
+
+Useful related states are:
+
+```text
+binary_sensor.itme_ev_plugged_in
+binary_sensor.itme_ev_charging
+sensor.itme_ev_charging_power
+binary_sensor.itme_energikompas_ev_ladning_anbefalet
+```
+
+## 11.3 Ownership and manual charging
+
+The internal ownership helper is:
+
+```text
+input_select.itme_energikompas_ev_control_ownership
+```
+
+Do not normally change it manually. `owned_charging` means EnergiKompas owns the automatic
+charging session and may stop it according to the plan. Charging that is already active while
+ownership is `not_owned` is treated as manual/external charging and should not be claimed merely
+because automatic control is enabled.
+
+## 11.4 Fault / retry protection
 
 Check:
 
-```bash
-grep -RniE \
-'itme_energikompas_ev_plan_id|itme_energikompas_ev_planstatus|itme_energikompas_ev_beslutning|DEADLINE_IMPOSSIBLE|itme_energikompas_ev_ladning_anbefalet' \
-/config/packages/itme_energikompas \
-2>/dev/null
+```text
+input_select.itme_energikompas_ev_control_fault
+sensor.itme_energikompas_ev_control_status
+sensor.itme_energikompas_ev_control_reason
 ```
 
-Do not modify the Decision Engine until the underlying energy, time-window and
-price inputs have been verified.
+`input_select.itme_energikompas_ev_control_fault` is internal state-machine data and should not
+normally be changed manually. Diagnose the source, plug state, Bridge control availability, and
+actual charging state before clearing or modifying control state.
+
+Do not bypass retry/failure protection by creating additional START/STOP automations outside the
+control architecture.
 
 ---
 
