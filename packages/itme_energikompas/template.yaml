@@ -1955,6 +1955,23 @@
     - trigger: time_pattern
       minutes: "/15"
 
+    # ITME EV Bridge late-plug replanning.
+    #
+    # Re-evaluate the existing Charging Planner immediately when the vehicle
+    # is physically connected after the plan has already been calculated.
+    #
+    # Hard source guard:
+    #   - External EV integration must be enabled.
+    #   - The selected external EV source must be ITME EV Bridge.
+    #
+    # The OFF -> ON transition is intentional. Startup restoration and
+    # unknown/unavailable transitions must not trigger late-plug replanning.
+    - trigger: state
+      entity_id: binary_sensor.itme_ev_plugged_in
+      from: "off"
+      to: "on"
+      id: ev_bridge_plugged_in
+
     - trigger: state
       entity_id:
         - input_button.itme_energikompas_ev_genberegn_ladeplan
@@ -1980,6 +1997,27 @@
         - binary_sensor.itme_energikompas_ev_kan_naa_deadline
 
   actions:
+    # Hard guard for the EV Bridge-specific late-plug trigger.
+    #
+    # All existing planner triggers continue unchanged. Only an OFF -> ON
+    # event from binary_sensor.itme_ev_plugged_in is rejected when the
+    # external EV integration is disabled or another source is selected.
+    - condition: template
+      value_template: >
+        {{
+          trigger.id != 'ev_bridge_plugged_in'
+          or (
+            is_state(
+              'input_boolean.itme_energikompas_ev_integration_enabled',
+              'on'
+            )
+            and is_state(
+              'input_select.itme_energikompas_ev_source_mode',
+              'ITME EV Bridge'
+            )
+          )
+        }}
+
     - variables:
         itme_energikompas_ev_charging_plan: >
           {% set result = namespace(
@@ -2015,6 +2053,16 @@
               'perioder'
             ) | default([], true)
           %}
+
+          {#
+            Safe default for planner diagnostics.
+
+            The detailed value is calculated later when all required EV
+            inputs are available. Keeping the default here ensures that
+            invalid/unavailable planner paths can still publish diagnostics
+            without raising an UndefinedError.
+          #}
+          {% set required_seconds = 0 %}
 
           {% set inputs_available =
             states('sensor.itme_energikompas_ev_ladevindue_start')
@@ -3065,24 +3113,70 @@
             reason = 'Ladeplanen er endnu ikke klar'
           ) %}
 
+          {% set planned_start_raw =
+            as_datetime(
+              states('sensor.itme_energikompas_ev_planlagt_ladestart')
+            )
+          %}
           {% set planned_start =
-            as_local(
-              as_datetime(
-                states('sensor.itme_energikompas_ev_planlagt_ladestart')
-              )
+            as_local(planned_start_raw)
+            if planned_start_raw is not none
+            else none
+          %}
+          {% set planned_end_raw =
+            as_datetime(
+              states('sensor.itme_energikompas_ev_planlagt_ladeslut')
             )
           %}
           {% set planned_end =
-            as_local(
-              as_datetime(
-                states('sensor.itme_energikompas_ev_planlagt_ladeslut')
-              )
+            as_local(planned_end_raw)
+            if planned_end_raw is not none
+            else none
+          %}
+          {% set deadline_raw =
+            as_datetime(
+              states('sensor.itme_energikompas_ev_ladefrist')
             )
           %}
           {% set deadline =
-            as_local(
-              as_datetime(states('sensor.itme_energikompas_ev_ladefrist'))
+            as_local(deadline_raw)
+            if deadline_raw is not none
+            else none
+          %}
+
+          {# Charging Planner may discover deadline infeasibility only after #}
+          {# a late EV Bridge connection has moved effective_start to now(). #}
+          {# Keep that distinct from ordinary invalid-plan conditions. #}
+          {% set planner_reason =
+            state_attr(
+              'binary_sensor.itme_energikompas_ev_ladeplan_klar',
+              'statusbeskrivelse'
+            ) | default('', true)
+          %}
+
+          {# In ITME EV Bridge mode, an operational charging recommendation #}
+          {# requires the vehicle to be physically connected. Other source #}
+          {# modes retain the existing recommendation semantics unchanged. #}
+          {% set ev_bridge_mode =
+            is_state(
+              'input_boolean.itme_energikompas_ev_integration_enabled',
+              'on'
             )
+            and is_state(
+              'input_select.itme_energikompas_ev_source_mode',
+              'ITME EV Bridge'
+            )
+          %}
+
+          {% set late_arrival_deadline_impossible =
+            ev_bridge_mode
+            and planner_reason
+              == 'Der er ikke længere tid nok til det nødvendige ladeforløb'
+          %}
+
+          {% set charging_available =
+            not ev_bridge_mode
+            or is_state('binary_sensor.itme_ev_plugged_in', 'on')
           %}
 
           {% if is_state(
@@ -3111,6 +3205,12 @@
             {% set result.reason =
               'Den aktive ladeplans gemte sluttidspunkt er ikke nået'
             %}
+
+          {% elif late_arrival_deadline_impossible %}
+            {% set result.code = 'DEADLINE_IMPOSSIBLE' %}
+            {% set result.status_code = 1002 %}
+            {% set result.text = 'Deadline kan ikke nås' %}
+            {% set result.reason = planner_reason %}
 
           {% elif not is_state(
             'binary_sensor.itme_energikompas_ev_ladeplan_gyldig', 'on'
@@ -3161,7 +3261,7 @@
               'Det planlagte ladeforløb er endnu ikke begyndt'
             %}
 
-          {% elif now() < planned_end %}
+          {% elif now() < planned_end and charging_available %}
             {% set result.code = 'CHARGING_RECOMMENDED' %}
             {% set result.status_code = 1005 %}
             {% set result.text = 'Opladning anbefalet' %}
@@ -3169,6 +3269,15 @@
             {% set result.next_change = planned_end.isoformat() %}
             {% set result.reason =
               'Det aktuelle tidspunkt ligger i den planlagte ladeperiode'
+            %}
+
+          {% elif now() < planned_end %}
+            {% set result.code = 'WAITING_FOR_START' %}
+            {% set result.status_code = 1004 %}
+            {% set result.text = 'Venter på at bilen tilsluttes' %}
+            {% set result.next_change = planned_end.isoformat() %}
+            {% set result.reason =
+              'Ladeperioden er begyndt, men EV Bridge rapporterer bilen som ikke tilsluttet'
             %}
 
           {% else %}
@@ -3493,6 +3602,23 @@
         {% set recommendation =
           is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
         %}
+        {% set ev_bridge_mode =
+          is_state(
+            'input_boolean.itme_energikompas_ev_integration_enabled',
+            'on'
+          )
+          and is_state(
+            'input_select.itme_energikompas_ev_source_mode',
+            'ITME EV Bridge'
+          )
+        %}
+        {% set activation_allowed =
+          recommendation
+          and (
+            not ev_bridge_mode
+            or is_state('binary_sensor.itme_ev_plugged_in', 'on')
+          )
+        %}
         {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
         {% set completed_plan_id =
           this.attributes.get('completed_plan_id')
@@ -3544,12 +3670,11 @@
         {% elif previous == 'COMPLETED' %}
           IDLE
 
-        {# ACTIVE snapshots remain locked until their saved end time is reached. #}
         {% elif previous == 'ACTIVE' %}
           ACTIVE
 
         {% elif
-          recommendation
+          activation_allowed
           and current_plan_valid
           and not current_is_completed
         %}

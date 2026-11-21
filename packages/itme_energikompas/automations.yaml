@@ -911,6 +911,11 @@
               value_template: >-
                 {{
                   control_fault == 'none'
+                  and not (
+                    trigger.id == 'plugged_state'
+                    and integration_enabled
+                    and bridge_mode
+                  )
                   and desired_charging
                   and not actual_charging
                   and plugged_in
