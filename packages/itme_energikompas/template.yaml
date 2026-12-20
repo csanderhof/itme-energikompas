@@ -1982,7 +1982,7 @@
   actions:
     - variables:
         itme_energikompas_ev_charging_plan: >
-          {% set result = namespace(
+          {%- set result = namespace(
             valid = false,
             reason = 'Planen kunne ikke beregnes',
             start = none,
@@ -1996,27 +1996,27 @@
             candidate_starts = [],
             evaluated_windows = 0,
             complete_windows = 0
-          ) %}
+          ) -%}
 
-          {% set tomorrow_available_source =
+          {%- set tomorrow_available_source =
             states('input_text.itme_energikompas_nordpool_tomorrow_available_source')
             | trim
-          %}
+          -%}
 
-          {% set today_periods =
+          {%- set today_periods =
             state_attr(
               'sensor.itme_energikompas_nordpool_prisdata_i_dag',
               'perioder'
             ) | default([], true)
-          %}
-          {% set tomorrow_periods =
+          -%}
+          {%- set tomorrow_periods =
             state_attr(
               'sensor.itme_energikompas_nordpool_prisdata_i_morgen',
               'perioder'
             ) | default([], true)
-          %}
+          -%}
 
-          {% set inputs_available =
+          {%- set inputs_available =
             states('sensor.itme_energikompas_ev_ladevindue_start')
               not in ['unknown', 'unavailable', 'none', '']
             and states('sensor.itme_energikompas_ev_ladefrist')
@@ -2025,42 +2025,42 @@
               not in ['unknown', 'unavailable', 'none', '']
             and states('input_number.itme_energikompas_ev_ladeeffekt')
               not in ['unknown', 'unavailable', 'none', '']
-          %}
+          -%}
 
-          {% if not inputs_available %}
-            {% set result.reason = 'Nødvendige EV-data er ikke tilgængelige' %}
+          {%- if not inputs_available -%}
+            {%- set result.reason = 'Nødvendige EV-data er ikke tilgængelige' -%}
 
-          {% elif not is_state(
+          {%- elif not is_state(
             'binary_sensor.itme_energikompas_ev_ladeplan_gyldig', 'on'
-          ) %}
-            {% set result.reason = 'Ladeplanen er ugyldig' %}
+          ) -%}
+            {%- set result.reason = 'Ladeplanen er ugyldig' -%}
 
-          {% elif not is_state(
+          {%- elif not is_state(
             'binary_sensor.itme_energikompas_ev_kan_naa_deadline', 'on'
-          ) %}
-            {% set result.reason =
+          ) -%}
+            {%- set result.reason =
               'Opladningsmålet kan ikke nås inden ladefristen'
-            %}
+            -%}
 
-          {% else %}
-            {% set configured_start =
+          {%- else -%}
+            {%- set configured_start =
               as_local(
                 as_datetime(
                   states('sensor.itme_energikompas_ev_ladevindue_start')
                 )
               )
-            %}
-            {% set deadline =
+            -%}
+            {%- set deadline =
               as_local(
                 as_datetime(states('sensor.itme_energikompas_ev_ladefrist'))
               )
-            %}
-            {% set charging_power =
+            -%}
+            {%- set charging_power =
               states('input_number.itme_energikompas_ev_ladeeffekt') | float(0)
-            %}
-            {% set required_energy =
+            -%}
+            {%- set required_energy =
               states('sensor.itme_energikompas_ev_noedvendig_netenergi') | float(0)
-            %}
+            -%}
 
             {#
               Plannerens interne ladetid beregnes uden mellem afrunding.
@@ -2071,46 +2071,46 @@
 
               direkte for at undgå energitab ved afrunding.
             #}
-            {% set required_seconds =
+            {%- set required_seconds =
               (
                 required_energy / charging_power * 3600
                 if charging_power > 0
                 else 0
               )
-            %}
+            -%}
 
-            {% set effective_start =
+            {%- set effective_start =
               configured_start
               if configured_start >= now()
               else now()
-            %}
-            {% set latest_start =
+            -%}
+            {%- set latest_start =
               deadline - timedelta(seconds=required_seconds)
-            %}
+            -%}
 
-            {% set tomorrow_cache_ready =
+            {%- set tomorrow_cache_ready =
               tomorrow_periods is iterable
               and tomorrow_periods is not string
               and tomorrow_periods | count > 0
-            %}
+            -%}
 
-            {% if
+            {%- if
               configured_start is none
               or deadline is none
               or required_seconds <= 0
               or charging_power <= 0
               or required_energy <= 0
-            %}
-              {% set result.reason =
+            -%}
+              {%- set result.reason =
                 'EV-beregningerne indeholder ugyldige værdier'
-              %}
+              -%}
 
-            {% elif effective_start > latest_start %}
-              {% set result.reason =
+            {%- elif effective_start > latest_start -%}
+              {%- set result.reason =
                 'Der er ikke længere tid nok til det nødvendige ladeforløb'
-              %}
+              -%}
 
-            {% else %}
+            {%- else -%}
               {#
                 Use every price period that is actually available.
 
@@ -2120,101 +2120,101 @@
                 inside today's available price data, ITME EnergiKompas may calculate
                 and use that plan immediately.
               #}
-              {% set raw_periods =
+              {%- set raw_periods =
                 today_periods
                 + (
                   tomorrow_periods
                   if tomorrow_cache_ready
                   else []
                 )
-              %}
+              -%}
 
               {# --------------------------------------------------------- #}
               {# Normalize price periods and calculate total consumer price. #}
               {# --------------------------------------------------------- #}
 
-              {% for period in raw_periods %}
-                {% set period_start =
+              {%- for period in raw_periods -%}
+                {%- set period_start =
                   as_local(as_datetime(period.start))
-                %}
-                {% set period_end =
+                -%}
+                {%- set period_end =
                   as_local(as_datetime(period.end))
-                %}
-                {% set spot_price =
+                -%}
+                {%- set spot_price =
                   period.spot_dkk_kwh | float(0)
-                %}
+                -%}
 
-                {% if
+                {%- if
                   period_start is not none
                   and period_end is not none
                   and period_end > effective_start
                   and period_start < deadline
-                %}
-                  {% set month = period_start.month %}
-                  {% set hour = period_start.hour %}
+                -%}
+                  {%- set month = period_start.month -%}
+                  {%- set hour = period_start.hour -%}
 
-                  {% if hour < 6 %}
-                    {% set grid_tariff =
+                  {%- if hour < 6 -%}
+                    {%- set grid_tariff =
                       states('input_number.itme_energikompas_nettarif_lavlast')
                         | float(0)
-                    %}
-                  {% elif hour < 17 %}
-                    {% if 4 <= month <= 9 %}
-                      {% set grid_tariff =
+                    -%}
+                  {%- elif hour < 17 -%}
+                    {%- if 4 <= month <= 9 -%}
+                      {%- set grid_tariff =
                         states(
                           'input_number.itme_energikompas_nettarif_sommer_hojlast'
                         ) | float(0)
-                      %}
-                    {% else %}
-                      {% set grid_tariff =
+                      -%}
+                    {%- else -%}
+                      {%- set grid_tariff =
                         states(
                           'input_number.itme_energikompas_nettarif_vinter_hojlast'
                         ) | float(0)
-                      %}
-                    {% endif %}
-                  {% elif hour < 21 %}
-                    {% if 4 <= month <= 9 %}
-                      {% set grid_tariff =
+                      -%}
+                    {%- endif -%}
+                  {%- elif hour < 21 -%}
+                    {%- if 4 <= month <= 9 -%}
+                      {%- set grid_tariff =
                         states(
                           'input_number.itme_energikompas_nettarif_sommer_spidslast'
                         ) | float(0)
-                      %}
-                    {% else %}
-                      {% set grid_tariff =
+                      -%}
+                    {%- else -%}
+                      {%- set grid_tariff =
                         states(
                           'input_number.itme_energikompas_nettarif_vinter_spidslast'
                         ) | float(0)
-                      %}
-                    {% endif %}
-                  {% else %}
-                    {% if 4 <= month <= 9 %}
-                      {% set grid_tariff =
+                      -%}
+                    {%- endif -%}
+                  {%- else -%}
+                    {%- if 4 <= month <= 9 -%}
+                      {%- set grid_tariff =
                         states(
                           'input_number.itme_energikompas_nettarif_sommer_hojlast'
                         ) | float(0)
-                      %}
-                    {% else %}
-                      {% set grid_tariff =
+                      -%}
+                    {%- else -%}
+                      {%- set grid_tariff =
                         states(
                           'input_number.itme_energikompas_nettarif_vinter_hojlast'
                         ) | float(0)
-                      %}
-                    {% endif %}
-                  {% endif %}
+                      -%}
+                    {%- endif -%}
+                  {%- endif -%}
 
-                  {% set supplier =
+                  {%- set supplier =
                     states(
                       'input_number.itme_energikompas_energiselskab_tillaeg'
                     ) | float(0)
-                  %}
-                  {% set energinet =
+                  -%}
+                  {%- set energinet =
                     states('input_number.itme_energikompas_energinet_tarif')
                       | float(0)
-                  %}
-                  {% set tax =
+                  -%}
+                  {%- set tax =
                     states('input_number.itme_energikompas_elafgift') | float(0)
-                  %}
-                  {% set total_price =
+                  -%}
+                  {%- set total_price =
                     (
                       spot_price
                       + supplier
@@ -2222,109 +2222,109 @@
                       + energinet
                       + tax
                     ) * 1.25
-                  %}
+                  -%}
 
-                  {% set result.all_periods =
+                  {%- set result.all_periods =
                     result.all_periods + [{
                       'start': period_start.isoformat(),
                       'end': period_end.isoformat(),
                       'price': total_price
                     }]
-                  %}
-                {% endif %}
-              {% endfor %}
+                  -%}
+                {%- endif -%}
+              {%- endfor -%}
 
-              {% set result.window_periods = result.all_periods %}
+              {%- set result.window_periods = result.all_periods -%}
 
               {# --------------------------------------------------------- #}
               {# Generate every mathematically relevant continuous start.   #}
               {# --------------------------------------------------------- #}
 
-              {% set result.candidate_starts = [
+              {%- set result.candidate_starts = [
                 as_timestamp(effective_start),
                 as_timestamp(latest_start)
-              ] %}
+              ] -%}
 
-              {% for period in result.window_periods %}
-                {% set boundary = as_local(as_datetime(period.start)) %}
+              {%- for period in result.window_periods -%}
+                {%- set boundary = as_local(as_datetime(period.start)) -%}
 
-                {% if
+                {%- if
                   boundary >= effective_start
                   and boundary <= latest_start
                   and as_timestamp(boundary)
                     not in result.candidate_starts
-                %}
-                  {% set result.candidate_starts =
+                -%}
+                  {%- set result.candidate_starts =
                     result.candidate_starts
                     + [as_timestamp(boundary)]
-                  %}
-                {% endif %}
-              {% endfor %}
+                  -%}
+                {%- endif -%}
+              {%- endfor -%}
 
               {# --------------------------------------------------------- #}
               {# Evaluate the full required duration for every candidate.    #}
               {# --------------------------------------------------------- #}
 
-              {% for candidate_timestamp in
+              {%- for candidate_timestamp in
                 result.candidate_starts | sort
-              %}
-                {% set candidate_start =
+              -%}
+                {%- set candidate_start =
                   as_local(as_datetime(candidate_timestamp))
-                %}
-                {% set candidate_end =
+                -%}
+                {%- set candidate_end =
                   candidate_start
                   + timedelta(seconds=required_seconds)
-                %}
+                -%}
 
-                {% set evaluation = namespace(
+                {%- set evaluation = namespace(
                   covered_seconds = 0,
                   cost = 0,
                   intervals = []
-                ) %}
+                ) -%}
 
-                {% set result.evaluated_windows =
+                {%- set result.evaluated_windows =
                   result.evaluated_windows + 1
-                %}
+                -%}
 
-                {% for period in result.window_periods %}
-                  {% set period_start =
+                {%- for period in result.window_periods -%}
+                  {%- set period_start =
                     as_local(as_datetime(period.start))
-                  %}
-                  {% set period_end =
+                  -%}
+                  {%- set period_end =
                     as_local(as_datetime(period.end))
-                  %}
+                  -%}
 
-                  {% set overlap_start =
+                  {%- set overlap_start =
                     candidate_start
                     if candidate_start > period_start
                     else period_start
-                  %}
-                  {% set overlap_end =
+                  -%}
+                  {%- set overlap_end =
                     candidate_end
                     if candidate_end < period_end
                     else period_end
-                  %}
+                  -%}
 
-                  {% if overlap_end > overlap_start %}
-                    {% set overlap_seconds =
+                  {%- if overlap_end > overlap_start -%}
+                    {%- set overlap_seconds =
                       as_timestamp(overlap_end)
                       - as_timestamp(overlap_start)
-                    %}
-                    {% set overlap_hours = overlap_seconds / 3600 %}
-                    {% set interval_energy =
+                    -%}
+                    {%- set overlap_hours = overlap_seconds / 3600 -%}
+                    {%- set interval_energy =
                       charging_power * overlap_hours
-                    %}
-                    {% set interval_cost =
+                    -%}
+                    {%- set interval_cost =
                       interval_energy * (period.price | float(0))
-                    %}
+                    -%}
 
-                    {% set evaluation.covered_seconds =
+                    {%- set evaluation.covered_seconds =
                       evaluation.covered_seconds + overlap_seconds
-                    %}
-                    {% set evaluation.cost =
+                    -%}
+                    {%- set evaluation.cost =
                       evaluation.cost + interval_cost
-                    %}
-                    {% set evaluation.intervals =
+                    -%}
+                    {%- set evaluation.intervals =
                       evaluation.intervals + [{
                         'start': overlap_start.isoformat(),
                         'end': overlap_end.isoformat(),
@@ -2332,51 +2332,51 @@
                         'energy_kwh': interval_energy | round(4),
                         'cost_dkk': interval_cost | round(4)
                       }]
-                    %}
-                  {% endif %}
-                {% endfor %}
+                    -%}
+                  {%- endif -%}
+                {%- endfor -%}
 
-                {% if
+                {%- if
                   evaluation.covered_seconds + 1 >= required_seconds
-                %}
-                  {% set result.complete_windows =
+                -%}
+                  {%- set result.complete_windows =
                     result.complete_windows + 1
-                  %}
+                  -%}
 
-                  {% if
+                  {%- if
                     (
                       as_timestamp(candidate_start)
                       - as_timestamp(effective_start)
                     ) | abs < 1
-                  %}
-                    {% set result.cost_now = evaluation.cost %}
-                  {% endif %}
+                  -%}
+                    {%- set result.cost_now = evaluation.cost -%}
+                  {%- endif -%}
 
-                  {% if
+                  {%- if
                     result.cost is none
                     or evaluation.cost < result.cost
-                  %}
-                    {% set result.start =
+                  -%}
+                    {%- set result.start =
                       candidate_start.isoformat()
-                    %}
-                    {% set result.end =
+                    -%}
+                    {%- set result.end =
                       candidate_end.isoformat()
-                    %}
-                    {% set result.cost = evaluation.cost %}
-                    {% set result.average_price =
+                    -%}
+                    {%- set result.cost = evaluation.cost -%}
+                    {%- set result.average_price =
                       evaluation.cost / required_energy
-                    %}
-                    {% set result.selected_intervals =
+                    -%}
+                    {%- set result.selected_intervals =
                       evaluation.intervals
-                    %}
-                  {% endif %}
-                {% endif %}
-              {% endfor %}
+                    -%}
+                  {%- endif -%}
+                {%- endif -%}
+              {%- endfor -%}
 
-              {% if result.start is not none %}
-                {% set result.valid = true %}
-                {% set result.reason = 'Ladeplanen er beregnet' %}
-              {% else %}
+              {%- if result.start is not none -%}
+                {%- set result.valid = true -%}
+                {%- set result.reason = 'Ladeplanen er beregnet' -%}
+              {%- else -%}
                 {#
                   Tomorrow prices are required only when:
                   - no complete plan can be made from currently available data,
@@ -2384,47 +2384,47 @@
                     price interval, and
                   - tomorrow's cache is not ready.
                 #}
-                {% set coverage = namespace(latest_end=none) %}
+                {%- set coverage = namespace(latest_end=none) -%}
 
-                {% for period in raw_periods %}
-                  {% set period_end =
+                {%- for period in raw_periods -%}
+                  {%- set period_end =
                     as_local(as_datetime(period.end))
-                  %}
+                  -%}
 
-                  {% if
+                  {%- if
                     period_end is not none
                     and (
                       coverage.latest_end is none
                       or period_end > coverage.latest_end
                     )
-                  %}
-                    {% set coverage.latest_end = period_end %}
-                  {% endif %}
-                {% endfor %}
+                  -%}
+                    {%- set coverage.latest_end = period_end -%}
+                  {%- endif -%}
+                {%- endfor -%}
 
-                {% if
+                {%- if
                   not tomorrow_cache_ready
                   and coverage.latest_end is not none
                   and deadline > coverage.latest_end
-                %}
-                  {% if is_state(tomorrow_available_source, 'on') %}
+                -%}
+                  {%- if is_state(tomorrow_available_source, 'on') -%}
 
-                    {% set result.reason =
+                    {%- set result.reason =
                       'Morgendagens priser er markeret klar, men prisdata mangler'
-                    %}
-                  {% else %}
-                    {% set result.reason =
+                    -%}
+                  {%- else -%}
+                    {%- set result.reason =
                       'Mangler morgendagens priser'
-                    %}
-                  {% endif %}
-                {% else %}
-                  {% set result.reason =
+                    -%}
+                  {%- endif -%}
+                {%- else -%}
+                  {%- set result.reason =
                     'Prisdata dækker ikke hele det nødvendige ladeforløb'
-                  %}
-                {% endif %}
-              {% endif %}
-            {% endif %}
-          {% endif %}
+                  -%}
+                {%- endif -%}
+              {%- endif -%}
+            {%- endif -%}
+          {%- endif -%}
 
           {{
             {
@@ -3044,7 +3044,12 @@
       minutes: "/1"
 
     - trigger: state
+      entity_id: sensor.itme_energikompas_ev_plan_lifecycle
+      to: null
+
+    - trigger: state
       entity_id:
+        - sensor.itme_energikompas_ev_plan_id
         - input_button.itme_energikompas_ev_genberegn_ladeplan
         - binary_sensor.itme_energikompas_ev_ladeplan_klar
         - binary_sensor.itme_energikompas_ev_ladeplan_gyldig
@@ -3065,25 +3070,19 @@
             reason = 'Ladeplanen er endnu ikke klar'
           ) %}
 
-          {% set planned_start =
-            as_local(
-              as_datetime(
-                states('sensor.itme_energikompas_ev_planlagt_ladestart')
-              )
-            )
-          %}
-          {% set planned_end =
-            as_local(
-              as_datetime(
-                states('sensor.itme_energikompas_ev_planlagt_ladeslut')
-              )
-            )
-          %}
-          {% set deadline =
-            as_local(
-              as_datetime(states('sensor.itme_energikompas_ev_ladefrist'))
-            )
-          %}
+          {% set plan_entity = 'sensor.itme_energikompas_ev_plan_id' %}
+          {% set lifecycle_entity = 'sensor.itme_energikompas_ev_plan_lifecycle' %}
+          {% set planned_start = state_attr(plan_entity, 'planlagt_start') %}
+          {% set planned_end = state_attr(plan_entity, 'planlagt_slut') %}
+          {% set planned_start_ts = as_timestamp(planned_start, none) %}
+          {% set planned_end_ts = as_timestamp(planned_end, none) %}
+          {% set active_start = state_attr(lifecycle_entity, 'active_plan_start') %}
+          {% set active_end = state_attr(lifecycle_entity, 'active_plan_end') %}
+          {% set active_start_ts = as_timestamp(active_start, none) %}
+          {% set active_end_ts = as_timestamp(active_end, none) %}
+          {% set now_ts = as_timestamp(now()) %}
+          {% set deadline_raw = as_datetime(states('sensor.itme_energikompas_ev_ladefrist'), none) %}
+          {% set deadline = as_local(deadline_raw) if deadline_raw is not none else none %}
 
           {% if is_state(
             'sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED'
@@ -3095,22 +3094,30 @@
               'Den senest aktive ladeplan er afsluttet'
             %}
 
-          {% elif is_state(
-            'sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE'
-          ) %}
-            {% set result.code = 'CHARGING_RECOMMENDED' %}
-            {% set result.status_code = 1005 %}
-            {% set result.text = 'Opladning anbefalet' %}
-            {% set result.charging_recommended = true %}
-            {% set result.next_change =
-              state_attr(
-                'sensor.itme_energikompas_ev_plan_lifecycle',
-                'active_plan_end'
-              )
-            %}
-            {% set result.reason =
-              'Den aktive ladeplans gemte sluttidspunkt er ikke nået'
-            %}
+          {% elif is_state(lifecycle_entity, 'ACTIVE') %}
+            {# A restored/stale ACTIVE state is not permission to charge. #}
+            {% if active_start_ts is none or active_end_ts is none
+              or active_start_ts >= active_end_ts %}
+              {% set result.reason = 'Den aktive ladeplan mangler et gyldigt tidsvindue' %}
+            {% elif now_ts < active_start_ts %}
+              {% set result.code = 'WAITING_FOR_START' %}
+              {% set result.status_code = 1004 %}
+              {% set result.text = 'Venter på planlagt start' %}
+              {% set result.next_change = active_start %}
+              {% set result.reason = 'Den aktive ladeplans gemte starttidspunkt er ikke nået' %}
+            {% elif now_ts < active_end_ts %}
+              {% set result.code = 'CHARGING_RECOMMENDED' %}
+              {% set result.status_code = 1005 %}
+              {% set result.text = 'Opladning anbefalet' %}
+              {% set result.charging_recommended = true %}
+              {% set result.next_change = active_end %}
+              {% set result.reason = 'Det aktuelle tidspunkt ligger i den aktive ladeperiode' %}
+            {% else %}
+              {% set result.code = 'PLAN_COMPLETED' %}
+              {% set result.status_code = 1006 %}
+              {% set result.text = 'Planlagt opladning afsluttet' %}
+              {% set result.reason = 'Den aktive ladeplans gemte sluttidspunkt er nået' %}
+            {% endif %}
 
           {% elif not is_state(
             'binary_sensor.itme_energikompas_ev_ladeplan_gyldig', 'on'
@@ -3145,28 +3152,29 @@
               ) | default('Charging Planner er ikke klar', true)
             %}
 
-          {% elif planned_start is none or planned_end is none %}
+          {% elif planned_start_ts is none or planned_end_ts is none
+            or planned_start_ts >= planned_end_ts %}
             {% set result.code = 'WAITING_FOR_PLAN' %}
             {% set result.text = 'Venter på gyldig ladeplan' %}
             {% set result.reason =
               'Planlagt start eller slut mangler'
             %}
 
-          {% elif now() < planned_start %}
+          {% elif now_ts < planned_start_ts %}
             {% set result.code = 'WAITING_FOR_START' %}
             {% set result.status_code = 1004 %}
             {% set result.text = 'Venter på planlagt start' %}
-            {% set result.next_change = planned_start.isoformat() %}
+            {% set result.next_change = planned_start %}
             {% set result.reason =
               'Det planlagte ladeforløb er endnu ikke begyndt'
             %}
 
-          {% elif now() < planned_end %}
+          {% elif now_ts < planned_end_ts %}
             {% set result.code = 'CHARGING_RECOMMENDED' %}
             {% set result.status_code = 1005 %}
             {% set result.text = 'Opladning anbefalet' %}
             {% set result.charging_recommended = true %}
-            {% set result.next_change = planned_end.isoformat() %}
+            {% set result.next_change = planned_end %}
             {% set result.reason =
               'Det aktuelle tidspunkt ligger i den planlagte ladeperiode'
             %}
@@ -3190,13 +3198,13 @@
               'next_change': result.next_change,
               'reason': result.reason,
               'planned_start':
-                planned_start.isoformat()
-                if planned_start is not none
-                else none,
+                active_start if is_state(lifecycle_entity, 'ACTIVE') else
+                (state_attr(lifecycle_entity, 'completed_plan_start')
+                  if is_state(lifecycle_entity, 'COMPLETED') else planned_start),
               'planned_end':
-                planned_end.isoformat()
-                if planned_end is not none
-                else none,
+                active_end if is_state(lifecycle_entity, 'ACTIVE') else
+                (state_attr(lifecycle_entity, 'completed_plan_end')
+                  if is_state(lifecycle_entity, 'COMPLETED') else planned_end),
               'deadline':
                 deadline.isoformat()
                 if deadline is not none
@@ -3490,75 +3498,43 @@
 
       state: >-
         {% set previous = this.state %}
-        {% set recommendation =
-          is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
-        %}
-        {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
-        {% set completed_plan_id =
-          this.attributes.get('completed_plan_id')
-        %}
-        {% set active_end_raw =
-          this.attributes.get('active_plan_end')
-        %}
-        {% set completed_end_raw =
-          this.attributes.get('completed_plan_end')
-        %}
-        {% set current_start_raw =
-          states('sensor.itme_energikompas_ev_planlagt_ladestart')
-        %}
-        {% set active_end_reached =
-          active_end_raw not in [none, '', 'unknown', 'unavailable']
-          and as_timestamp(now()) >= as_timestamp(active_end_raw)
-        %}
-        {% set current_plan_valid =
-          current_plan_id not in ['unknown', 'unavailable', 'none', '']
-        %}
-        {% set completion_time_consistent =
-          completed_end_raw not in [none, '', 'unknown', 'unavailable']
-          and current_start_raw not in ['unknown', 'unavailable', 'none', '']
-          and as_timestamp(completed_end_raw) >= as_timestamp(current_start_raw)
-        %}
-        {% set current_is_completed =
-          current_plan_valid
-          and completed_plan_id not in [none, '', 'unknown', 'unavailable']
-          and current_plan_id == completed_plan_id
-          and completion_time_consistent
-        %}
-        {% set new_plan_available =
-          current_plan_valid
-          and not current_is_completed
-        %}
+        {% set plan_entity = 'sensor.itme_energikompas_ev_plan_id' %}
+        {% set current_plan_id = states(plan_entity) %}
+        {% set raw_start = state_attr(plan_entity, 'planlagt_start') %}
+        {% set raw_end = state_attr(plan_entity, 'planlagt_slut') %}
+        {% set raw_start_ts = as_timestamp(raw_start, none) %}
+        {% set raw_end_ts = as_timestamp(raw_end, none) %}
+        {% set now_ts = as_timestamp(now()) %}
+        {% set current_plan_valid = current_plan_id not in ['unknown', 'unavailable', 'none', '']
+          and raw_start_ts is not none and raw_end_ts is not none and raw_start_ts < raw_end_ts %}
+        {% set completed_id = this.attributes.get('completed_plan_id') %}
+        {% set completed_end_ts = as_timestamp(this.attributes.get('completed_plan_end'), none) %}
+        {% set current_is_completed = current_plan_valid and current_plan_id == completed_id
+          and completed_end_ts is not none and completed_end_ts >= raw_start_ts %}
+        {% set new_plan_available = current_plan_valid and not current_is_completed %}
+        {% set recommendation = is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on') %}
+        {% set can_activate = recommendation and new_plan_available and raw_start_ts <= now_ts < raw_end_ts %}
+        {% set active_start_ts = as_timestamp(this.attributes.get('active_plan_start'), none) %}
+        {% set active_end_ts = as_timestamp(this.attributes.get('active_plan_end'), none) %}
+        {% set active_window_valid = active_start_ts is not none and active_end_ts is not none
+          and active_start_ts < active_end_ts %}
 
-        {% if previous == 'ACTIVE' and active_end_reached %}
+        {% if previous == 'ACTIVE' and active_window_valid and now_ts >= active_end_ts %}
           COMPLETED
-
-        {# A genuinely new plan may leave COMPLETED immediately. #}
+        {% elif previous == 'ACTIVE' and active_window_valid and active_start_ts <= now_ts < active_end_ts %}
+          ACTIVE
+        {% elif previous == 'ACTIVE' %}
+          {{ 'PLANNED' if new_plan_available else 'IDLE' }}
         {% elif previous == 'COMPLETED' and new_plan_available %}
           PLANNED
-
-        {# Keep COMPLETED while the old recommendation is still on. #}
         {% elif previous == 'COMPLETED' and recommendation %}
           COMPLETED
-
-        {# Once the recommendation is off, release the completed plan to IDLE. #}
         {% elif previous == 'COMPLETED' %}
           IDLE
-
-        {# ACTIVE snapshots remain locked until their saved end time is reached. #}
-        {% elif previous == 'ACTIVE' %}
+        {% elif can_activate %}
           ACTIVE
-
-        {% elif
-          recommendation
-          and current_plan_valid
-          and not current_is_completed
-        %}
-          ACTIVE
-
-        {# Never publish the genuinely completed Plan ID as PLANNED again. #}
-        {% elif current_plan_valid and not current_is_completed %}
+        {% elif new_plan_available %}
           PLANNED
-
         {% else %}
           IDLE
         {% endif %}
@@ -3566,113 +3542,102 @@
       attributes:
         active_plan_id: >-
           {% set previous = this.state %}
-          {% set old = this.attributes.get('active_plan_id') %}
-          {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
-          {% set completed_plan_id =
-            this.attributes.get('completed_plan_id')
-          %}
-          {% set completed_end_raw =
-            this.attributes.get('completed_plan_end')
-          %}
-          {% set current_start_raw =
-            states('sensor.itme_energikompas_ev_planlagt_ladestart')
-          %}
-          {% set recommendation =
-            is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
-          %}
-          {% set valid =
-            current_plan_id not in ['unknown', 'unavailable', 'none', '']
-          %}
-          {% set completion_time_consistent =
-            completed_end_raw not in [none, '', 'unknown', 'unavailable']
-            and current_start_raw not in ['unknown', 'unavailable', 'none', '']
-            and as_timestamp(completed_end_raw) >= as_timestamp(current_start_raw)
-          %}
-          {% set already_completed =
-            completed_plan_id not in [none, '', 'unknown', 'unavailable']
-            and current_plan_id == completed_plan_id
-            and completion_time_consistent
-          %}
+          {% set plan_entity = 'sensor.itme_energikompas_ev_plan_id' %}
+          {% set current_plan_id = states(plan_entity) %}
+          {% set raw_start = state_attr(plan_entity, 'planlagt_start') %}
+          {% set raw_end = state_attr(plan_entity, 'planlagt_slut') %}
+          {% set raw_start_ts = as_timestamp(raw_start, none) %}
+          {% set raw_end_ts = as_timestamp(raw_end, none) %}
+          {% set now_ts = as_timestamp(now()) %}
+          {% set current_plan_valid = current_plan_id not in ['unknown', 'unavailable', 'none', '']
+            and raw_start_ts is not none and raw_end_ts is not none and raw_start_ts < raw_end_ts %}
+          {% set completed_id = this.attributes.get('completed_plan_id') %}
+          {% set completed_end_ts = as_timestamp(this.attributes.get('completed_plan_end'), none) %}
+          {% set current_is_completed = current_plan_valid and current_plan_id == completed_id
+            and completed_end_ts is not none and completed_end_ts >= raw_start_ts %}
+          {% set new_plan_available = current_plan_valid and not current_is_completed %}
+          {% set recommendation = is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on') %}
+          {% set can_activate = recommendation and new_plan_available and raw_start_ts <= now_ts < raw_end_ts %}
 
-          {% if previous == 'ACTIVE' %}
-            {{ old }}
-          {% elif
-            recommendation
-            and valid
-            and not already_completed
-          %}
+          {% if previous not in ['ACTIVE', 'COMPLETED'] and can_activate %}
             {{ current_plan_id }}
           {% else %}
-            {{ old }}
+            {{ this.attributes.get('active_plan_id') }}
           {% endif %}
 
         active_plan_start: >-
           {% set previous = this.state %}
-          {% set old = this.attributes.get('active_plan_start') %}
-          {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
-          {% set recommendation =
-            is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
-          %}
+          {% set plan_entity = 'sensor.itme_energikompas_ev_plan_id' %}
+          {% set current_plan_id = states(plan_entity) %}
+          {% set raw_start = state_attr(plan_entity, 'planlagt_start') %}
+          {% set raw_end = state_attr(plan_entity, 'planlagt_slut') %}
+          {% set raw_start_ts = as_timestamp(raw_start, none) %}
+          {% set raw_end_ts = as_timestamp(raw_end, none) %}
+          {% set now_ts = as_timestamp(now()) %}
+          {% set current_plan_valid = current_plan_id not in ['unknown', 'unavailable', 'none', '']
+            and raw_start_ts is not none and raw_end_ts is not none and raw_start_ts < raw_end_ts %}
+          {% set completed_id = this.attributes.get('completed_plan_id') %}
+          {% set completed_end_ts = as_timestamp(this.attributes.get('completed_plan_end'), none) %}
+          {% set current_is_completed = current_plan_valid and current_plan_id == completed_id
+            and completed_end_ts is not none and completed_end_ts >= raw_start_ts %}
+          {% set new_plan_available = current_plan_valid and not current_is_completed %}
+          {% set recommendation = is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on') %}
+          {% set can_activate = recommendation and new_plan_available and raw_start_ts <= now_ts < raw_end_ts %}
 
-          {% if previous == 'ACTIVE' %}
-            {{ old }}
-          {% elif
-            recommendation
-            and current_plan_id not in ['unknown', 'unavailable', 'none', '']
-          %}
-            {{
-              as_local(
-                as_datetime(
-                  states('sensor.itme_energikompas_ev_planlagt_ladestart')
-                )
-              ).isoformat()
-            }}
+          {% if previous not in ['ACTIVE', 'COMPLETED'] and can_activate %}
+            {{ raw_start }}
           {% else %}
-            {{ old }}
+            {{ this.attributes.get('active_plan_start') }}
           {% endif %}
 
         active_plan_end: >-
           {% set previous = this.state %}
-          {% set old = this.attributes.get('active_plan_end') %}
-          {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
-          {% set recommendation =
-            is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
-          %}
+          {% set plan_entity = 'sensor.itme_energikompas_ev_plan_id' %}
+          {% set current_plan_id = states(plan_entity) %}
+          {% set raw_start = state_attr(plan_entity, 'planlagt_start') %}
+          {% set raw_end = state_attr(plan_entity, 'planlagt_slut') %}
+          {% set raw_start_ts = as_timestamp(raw_start, none) %}
+          {% set raw_end_ts = as_timestamp(raw_end, none) %}
+          {% set now_ts = as_timestamp(now()) %}
+          {% set current_plan_valid = current_plan_id not in ['unknown', 'unavailable', 'none', '']
+            and raw_start_ts is not none and raw_end_ts is not none and raw_start_ts < raw_end_ts %}
+          {% set completed_id = this.attributes.get('completed_plan_id') %}
+          {% set completed_end_ts = as_timestamp(this.attributes.get('completed_plan_end'), none) %}
+          {% set current_is_completed = current_plan_valid and current_plan_id == completed_id
+            and completed_end_ts is not none and completed_end_ts >= raw_start_ts %}
+          {% set new_plan_available = current_plan_valid and not current_is_completed %}
+          {% set recommendation = is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on') %}
+          {% set can_activate = recommendation and new_plan_available and raw_start_ts <= now_ts < raw_end_ts %}
 
-          {% if previous == 'ACTIVE' %}
-            {{ old }}
-          {% elif
-            recommendation
-            and current_plan_id not in ['unknown', 'unavailable', 'none', '']
-          %}
-            {{
-              as_local(
-                as_datetime(
-                  states('sensor.itme_energikompas_ev_planlagt_ladeslut')
-                )
-              ).isoformat()
-            }}
+          {% if previous not in ['ACTIVE', 'COMPLETED'] and can_activate %}
+            {{ raw_end }}
           {% else %}
-            {{ old }}
+            {{ this.attributes.get('active_plan_end') }}
           {% endif %}
 
         active_plan_cost_dkk: >-
           {% set previous = this.state %}
-          {% set old = this.attributes.get('active_plan_cost_dkk') %}
-          {% set current_plan_id = states('sensor.itme_energikompas_ev_plan_id') %}
-          {% set recommendation =
-            is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
-          %}
+          {% set plan_entity = 'sensor.itme_energikompas_ev_plan_id' %}
+          {% set current_plan_id = states(plan_entity) %}
+          {% set raw_start = state_attr(plan_entity, 'planlagt_start') %}
+          {% set raw_end = state_attr(plan_entity, 'planlagt_slut') %}
+          {% set raw_start_ts = as_timestamp(raw_start, none) %}
+          {% set raw_end_ts = as_timestamp(raw_end, none) %}
+          {% set now_ts = as_timestamp(now()) %}
+          {% set current_plan_valid = current_plan_id not in ['unknown', 'unavailable', 'none', '']
+            and raw_start_ts is not none and raw_end_ts is not none and raw_start_ts < raw_end_ts %}
+          {% set completed_id = this.attributes.get('completed_plan_id') %}
+          {% set completed_end_ts = as_timestamp(this.attributes.get('completed_plan_end'), none) %}
+          {% set current_is_completed = current_plan_valid and current_plan_id == completed_id
+            and completed_end_ts is not none and completed_end_ts >= raw_start_ts %}
+          {% set new_plan_available = current_plan_valid and not current_is_completed %}
+          {% set recommendation = is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on') %}
+          {% set can_activate = recommendation and new_plan_available and raw_start_ts <= now_ts < raw_end_ts %}
 
-          {% if previous == 'ACTIVE' %}
-            {{ old }}
-          {% elif
-            recommendation
-            and current_plan_id not in ['unknown', 'unavailable', 'none', '']
-          %}
-            {{ states('sensor.itme_energikompas_ev_estimeret_ladepris') | float(0) }}
+          {% if previous not in ['ACTIVE', 'COMPLETED'] and can_activate %}
+            {{ state_attr(plan_entity, 'estimeret_pris_dkk') }}
           {% else %}
-            {{ old }}
+            {{ this.attributes.get('active_plan_cost_dkk') }}
           {% endif %}
 
         completed_plan_id: >-
@@ -3681,10 +3646,10 @@
           {% set active_end_raw =
             this.attributes.get('active_plan_end')
           %}
-          {% set reached =
-            active_end_raw not in [none, '', 'unknown', 'unavailable']
-            and as_timestamp(now()) >= as_timestamp(active_end_raw)
-          %}
+          {% set active_end_ts = as_timestamp(active_end_raw, none) %}
+          {% set active_start_ts = as_timestamp(this.attributes.get('active_plan_start'), none) %}
+          {% set reached = active_start_ts is not none and active_end_ts is not none
+            and active_start_ts < active_end_ts <= as_timestamp(now()) %}
 
           {% if previous == 'ACTIVE' and reached %}
             {{ this.attributes.get('active_plan_id') }}
@@ -3698,10 +3663,10 @@
           {% set active_end_raw =
             this.attributes.get('active_plan_end')
           %}
-          {% set reached =
-            active_end_raw not in [none, '', 'unknown', 'unavailable']
-            and as_timestamp(now()) >= as_timestamp(active_end_raw)
-          %}
+          {% set active_end_ts = as_timestamp(active_end_raw, none) %}
+          {% set active_start_ts = as_timestamp(this.attributes.get('active_plan_start'), none) %}
+          {% set reached = active_start_ts is not none and active_end_ts is not none
+            and active_start_ts < active_end_ts <= as_timestamp(now()) %}
 
           {% if previous == 'ACTIVE' and reached %}
             {{ this.attributes.get('active_plan_start') }}
@@ -3715,10 +3680,10 @@
           {% set active_end_raw =
             this.attributes.get('active_plan_end')
           %}
-          {% set reached =
-            active_end_raw not in [none, '', 'unknown', 'unavailable']
-            and as_timestamp(now()) >= as_timestamp(active_end_raw)
-          %}
+          {% set active_end_ts = as_timestamp(active_end_raw, none) %}
+          {% set active_start_ts = as_timestamp(this.attributes.get('active_plan_start'), none) %}
+          {% set reached = active_start_ts is not none and active_end_ts is not none
+            and active_start_ts < active_end_ts <= as_timestamp(now()) %}
 
           {% if previous == 'ACTIVE' and reached %}
             {{ this.attributes.get('active_plan_end') }}
@@ -3732,10 +3697,10 @@
           {% set active_end_raw =
             this.attributes.get('active_plan_end')
           %}
-          {% set reached =
-            active_end_raw not in [none, '', 'unknown', 'unavailable']
-            and as_timestamp(now()) >= as_timestamp(active_end_raw)
-          %}
+          {% set active_end_ts = as_timestamp(active_end_raw, none) %}
+          {% set active_start_ts = as_timestamp(this.attributes.get('active_plan_start'), none) %}
+          {% set reached = active_start_ts is not none and active_end_ts is not none
+            and active_start_ts < active_end_ts <= as_timestamp(now()) %}
 
           {% if previous == 'ACTIVE' and reached %}
             {{ this.attributes.get('active_plan_cost_dkk') }}
@@ -3745,68 +3710,47 @@
 
         lifecycle_reason: >-
           {% set previous = this.state %}
-          {% set recommendation =
-            is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
-          %}
-          {% set current_plan_id =
-            states('sensor.itme_energikompas_ev_plan_id')
-          %}
-          {% set completed_plan_id =
-            this.attributes.get('completed_plan_id')
-          %}
-          {% set active_end_raw =
-            this.attributes.get('active_plan_end')
-          %}
-          {% set completed_end_raw =
-            this.attributes.get('completed_plan_end')
-          %}
-          {% set current_start_raw =
-            states('sensor.itme_energikompas_ev_planlagt_ladestart')
-          %}
-          {% set active_end_reached =
-            active_end_raw not in [none, '', 'unknown', 'unavailable']
-            and as_timestamp(now()) >= as_timestamp(active_end_raw)
-          %}
-          {% set current_plan_valid =
-            current_plan_id not in ['unknown', 'unavailable', 'none', '']
-          %}
-          {% set completion_time_consistent =
-            completed_end_raw not in [none, '', 'unknown', 'unavailable']
-            and current_start_raw not in ['unknown', 'unavailable', 'none', '']
-            and as_timestamp(completed_end_raw) >= as_timestamp(current_start_raw)
-          %}
-          {% set current_is_completed =
-            current_plan_valid
-            and completed_plan_id not in [none, '', 'unknown', 'unavailable']
-            and current_plan_id == completed_plan_id
-            and completion_time_consistent
-          %}
-          {% set new_plan_available =
-            current_plan_valid
-            and not current_is_completed
-          %}
+          {% set plan_entity = 'sensor.itme_energikompas_ev_plan_id' %}
+          {% set current_plan_id = states(plan_entity) %}
+          {% set raw_start = state_attr(plan_entity, 'planlagt_start') %}
+          {% set raw_end = state_attr(plan_entity, 'planlagt_slut') %}
+          {% set raw_start_ts = as_timestamp(raw_start, none) %}
+          {% set raw_end_ts = as_timestamp(raw_end, none) %}
+          {% set now_ts = as_timestamp(now()) %}
+          {% set current_plan_valid = current_plan_id not in ['unknown', 'unavailable', 'none', '']
+            and raw_start_ts is not none and raw_end_ts is not none and raw_start_ts < raw_end_ts %}
+          {% set completed_id = this.attributes.get('completed_plan_id') %}
+          {% set completed_end_ts = as_timestamp(this.attributes.get('completed_plan_end'), none) %}
+          {% set current_is_completed = current_plan_valid and current_plan_id == completed_id
+            and completed_end_ts is not none and completed_end_ts >= raw_start_ts %}
+          {% set new_plan_available = current_plan_valid and not current_is_completed %}
+          {% set recommendation = is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on') %}
+          {% set can_activate = recommendation and new_plan_available and raw_start_ts <= now_ts < raw_end_ts %}
+          {% set active_start_ts = as_timestamp(this.attributes.get('active_plan_start'), none) %}
+          {% set active_end_ts = as_timestamp(this.attributes.get('active_plan_end'), none) %}
+          {% set active_window_valid = active_start_ts is not none and active_end_ts is not none
+            and active_start_ts < active_end_ts %}
 
-          {% if previous == 'ACTIVE' and active_end_reached %}
+          {% if previous == 'ACTIVE' and active_window_valid and now_ts >= active_end_ts %}
             Det gemte sluttidspunkt for den aktive plan er nået
+          {% elif previous == 'ACTIVE' and active_window_valid and active_start_ts <= now_ts < active_end_ts %}
+            Den aktive plan fastholdes indtil dens gemte sluttidspunkt
+          {% elif previous == 'ACTIVE' %}
+            Den gemte aktive plan ligger før start eller mangler et gyldigt tidsvindue
           {% elif previous == 'COMPLETED' and new_plan_available %}
             En ny gyldig ladeplan er tilgængelig
           {% elif previous == 'COMPLETED' and recommendation %}
             Den afsluttede plan fastholdes kortvarigt mens anbefalingen stadig er aktiv
           {% elif previous == 'COMPLETED' %}
             Den afsluttede plan er frigivet; afventer næste plannerberegning
-          {% elif previous == 'ACTIVE' %}
-            Den aktive plan fastholdes indtil dens gemte sluttidspunkt
-          {% elif recommendation and current_plan_valid and not current_is_completed %}
+          {% elif can_activate %}
             Den aktuelle gyldige plan er gået i aktiv ladeperiode
-          {% elif current_plan_valid and not current_is_completed %}
+          {% elif new_plan_available %}
             En plan er beregnet og afventer start
-          {% elif current_is_completed %}
-            Den senest afsluttede plan er fortsat den aktuelle planner-plan
           {% else %}
-            Ingen gyldig ladeplan
+            {{ 'Den senest afsluttede plan er fortsat den aktuelle planner-plan' if current_is_completed else 'Ingen gyldig ladeplan' }}
           {% endif %}
 
-# =============================================================================
 # ITME EnergiKompas – EV Notification Engine
 # Version: 1.0.0
 #
