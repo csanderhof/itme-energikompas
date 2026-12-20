@@ -621,6 +621,11 @@
       id: desired_state
 
     - trigger: state
+      entity_id: sensor.itme_energikompas_ev_plan_lifecycle
+      to: null
+      id: plan_lifecycle
+
+    - trigger: state
       entity_id: binary_sensor.itme_ev_charging
       id: actual_state
 
@@ -919,6 +924,36 @@
                 }}
 
           sequence:
+            # Recheck the window before taking ownership, even if an earlier
+            # trigger queued this action with a stale recommendation.
+            - condition: template
+              alias: "START kun inden for ladeplanens eget tidsvindue"
+              value_template: >-
+                {% set lifecycle = 'sensor.itme_energikompas_ev_plan_lifecycle' %}
+                {% set plan = 'sensor.itme_energikompas_ev_plan_id' %}
+                {% set now_ts = as_timestamp(now()) %}
+                {% if is_state(lifecycle, 'ACTIVE') %}
+                  {% set start = state_attr(lifecycle, 'active_plan_start') %}
+                  {% set end = state_attr(lifecycle, 'active_plan_end') %}
+                  {% set plan_id = state_attr(lifecycle, 'active_plan_id') %}
+                {% elif is_state(lifecycle, 'PLANNED') %}
+                  {% set start = state_attr(plan, 'planlagt_start') %}
+                  {% set end = state_attr(plan, 'planlagt_slut') %}
+                  {% set plan_id = states(plan) %}
+                {% else %}
+                  {% set start = none %}
+                  {% set end = none %}
+                  {% set plan_id = none %}
+                {% endif %}
+                {% set start_ts = as_timestamp(start, none) %}
+                {% set end_ts = as_timestamp(end, none) %}
+                {{
+                  is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
+                  and plan_id not in [none, '', 'unknown', 'unavailable', 'none']
+                  and start_ts is not none and end_ts is not none
+                  and start_ts <= now_ts < end_ts
+                }}
+
             - action: input_select.select_option
               target:
                 entity_id: >-
