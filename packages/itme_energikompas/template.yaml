@@ -2682,7 +2682,7 @@
         status: >
           {% set plan = itme_energikompas_ev_charging_plan | from_json %}
           {% if is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE') %}
-            Aktiv ladeplan fastholdes til planlagt sluttid
+            Aktiv ladeplan fastholdes; sluttiden er et estimat ved SOC-styring
           {% elif is_state(
             'sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED'
           ) %}
@@ -2883,7 +2883,7 @@
         statusbeskrivelse: >
           {% set plan = itme_energikompas_ev_charging_plan | from_json %}
           {% if is_state('sensor.itme_energikompas_ev_plan_lifecycle', 'ACTIVE') %}
-            Aktiv ladeplan fastholdes til planlagt sluttid
+            Aktiv ladeplan fastholdes; sluttiden er et estimat ved SOC-styring
           {% elif is_state(
             'sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED'
           ) %}
@@ -3115,6 +3115,33 @@
           der starter nu og varer den beregnede ladetid
 
 # =============================================================================
+# ITME EnergiKompas – EV SOC Goal Status
+# SOC target completion applies only to EV Bridge target_soc mode.
+# Unknown readings or a fallback to add_energy never authorize extended charging.
+# =============================================================================
+
+- sensor:
+    - name: ITME EnergiKompas EV SOC Goal Status
+      default_entity_id: sensor.itme_energikompas_ev_soc_goal_status
+      unique_id: itme_energikompas_ev_soc_goal_status
+      state: >-
+        {% set bridge = is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+          and is_state('input_select.itme_energikompas_ev_source_mode', 'ITME EV Bridge') %}
+        {% set method = states('sensor.itme_ev_charging_target_method') %}
+        {% set soc = states('sensor.itme_ev_soc') | float(none) %}
+        {% set target = states('input_number.itme_ev_target_soc') | float(none) %}
+        {% if not bridge or method in ['add_energy', 'fallback_add_energy'] %}
+          not_applicable
+        {% elif method != 'target_soc' or soc is none or target is none
+          or not (0 <= soc <= 100 and 0 <= target <= 100) %}
+          unavailable
+        {% elif soc >= target %}
+          reached
+        {% else %}
+          pending
+        {% endif %}
+
+# =============================================================================
 # ITME EnergiKompas – EV Charging Decision Engine
 # Version: 1.0.0
 #
@@ -3193,6 +3220,13 @@
         - sensor.itme_energikompas_ev_planlagt_ladestart
         - sensor.itme_energikompas_ev_planlagt_ladeslut
         - sensor.itme_energikompas_ev_ladefrist
+        - sensor.itme_energikompas_ev_soc_goal_status
+        - binary_sensor.itme_ev_plugged_in
+        - binary_sensor.itme_ev_charging
+        - input_select.itme_energikompas_ev_control_ownership
+        - input_boolean.itme_energikompas_ev_control_enabled
+        - input_select.itme_energikompas_ev_control_fault
+        - sensor.itme_energikompas_ev_source_status
 
   actions:
     - variables:
@@ -3263,7 +3297,26 @@
             or is_state('binary_sensor.itme_ev_plugged_in', 'on')
           %}
 
-          {% if is_state(
+          {% set goal = states('sensor.itme_energikompas_ev_soc_goal_status') %}
+          {# Extension is continuation of an already owned, physically charging
+             session, never permission to start a new one outside its window. #}
+          {% set goal_extension = ev_bridge_mode and goal == 'pending'
+            and charging_available
+            and is_state('binary_sensor.itme_ev_charging', 'on')
+            and is_state('input_boolean.itme_energikompas_ev_control_enabled', 'on')
+            and states('sensor.itme_energikompas_ev_source_status') in ['ready', 'degraded']
+            and is_state('input_select.itme_energikompas_ev_control_fault', 'none')
+            and states('input_select.itme_energikompas_ev_control_ownership') in ['owned_charging', 'start_requested']
+            and state_attr(lifecycle_entity, 'active_plan_id') not in [none, '', 'unknown', 'unavailable']
+          %}
+
+          {% if ev_bridge_mode and goal == 'reached' %}
+            {% set result.code = 'PLAN_COMPLETED' %}
+            {% set result.status_code = 1006 %}
+            {% set result.text = 'Planlagt opladning afsluttet' %}
+            {% set result.reason = 'Lademålet er nået' %}
+
+          {% elif is_state(
             'sensor.itme_energikompas_ev_plan_lifecycle', 'COMPLETED'
           ) %}
             {% set result.code = 'PLAN_COMPLETED' %}
@@ -3284,18 +3337,29 @@
               {% set result.text = 'Venter på planlagt start' %}
               {% set result.next_change = active_start %}
               {% set result.reason = 'Den aktive ladeplans gemte starttidspunkt er ikke nået' %}
+            {% elif not charging_available %}
+              {% set result.code = 'WAITING_FOR_START' %}
+              {% set result.status_code = 1004 %}
+              {% set result.text = 'Venter på at bilen tilsluttes' %}
+              {% set result.reason = 'Bilen er ikke tilsluttet' %}
             {% elif now_ts < active_end_ts %}
               {% set result.code = 'CHARGING_RECOMMENDED' %}
               {% set result.status_code = 1005 %}
               {% set result.text = 'Opladning anbefalet' %}
               {% set result.charging_recommended = true %}
-              {% set result.next_change = active_end %}
+              {% set result.next_change = none if goal_extension else active_end %}
               {% set result.reason = 'Det aktuelle tidspunkt ligger i den aktive ladeperiode' %}
+            {% elif goal_extension %}
+              {% set result.code = 'CHARGING_RECOMMENDED' %}
+              {% set result.status_code = 1005 %}
+              {% set result.text = 'Opladning anbefalet' %}
+              {% set result.charging_recommended = true %}
+              {% set result.reason = 'Estimeret sluttid passeret; fortsætter til lademålet' %}
             {% else %}
               {% set result.code = 'PLAN_COMPLETED' %}
               {% set result.status_code = 1006 %}
               {% set result.text = 'Planlagt opladning afsluttet' %}
-              {% set result.reason = 'Den aktive ladeplans gemte sluttidspunkt er nået' %}
+              {% set result.reason = 'Den aktive ladeplans gemte sluttidspunkt er nået; forlængelse er ikke mulig' %}
             {% endif %}
 
           {% elif late_arrival_deadline_impossible %}
@@ -3691,6 +3755,15 @@
       entity_id: sensor.itme_energikompas_ev_plan_id
       id: planner
 
+    - trigger: state
+      entity_id:
+        - sensor.itme_energikompas_ev_soc_goal_status
+        - input_select.itme_energikompas_ev_control_ownership
+        - input_boolean.itme_energikompas_ev_control_enabled
+        - input_select.itme_energikompas_ev_control_fault
+        - sensor.itme_energikompas_ev_source_status
+      id: goal_or_control
+
     # Manual replan: only an explicit button press can request replacement.
     - trigger: event
       event_type: itme_ev_manual_replan_calculated
@@ -3753,15 +3826,35 @@
           or (bridge and replan_ok and as_timestamp(replan.start, 0) <= now_ts)
           or (current_valid and start_ts <= now_ts)
         ) %}
-        {% set active_expired = previous == 'ACTIVE' and active_end > 0 and now_ts >= active_end %}
-        {% if active_expired %}
+        {% set goal = states('sensor.itme_energikompas_ev_soc_goal_status') %}
+        {% set bridge_goal = is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+          and is_state('input_select.itme_energikompas_ev_source_mode', 'ITME EV Bridge') %}
+        {% set goal_start = as_timestamp(this.attributes.get('active_plan_start'), 0) %}
+        {% set goal_end = as_timestamp(this.attributes.get('active_plan_end'), 0) %}
+        {% set goal_plan = this.attributes.get('active_plan_id') %}
+        {% set goal_context_valid = goal_start > 0 and goal_start <= as_timestamp(now())
+          and goal_end > goal_start and goal_plan not in [none, '', 'unknown', 'unavailable'] %}
+        {% set goal_extension = bridge_goal and goal == 'pending' and goal_context_valid
+          and is_state('binary_sensor.itme_ev_plugged_in', 'on')
+          and is_state('binary_sensor.itme_ev_charging', 'on')
+          and is_state('input_boolean.itme_energikompas_ev_control_enabled', 'on')
+          and states('sensor.itme_energikompas_ev_source_status') in ['ready', 'degraded']
+          and is_state('input_select.itme_energikompas_ev_control_fault', 'none')
+          and states('input_select.itme_energikompas_ev_control_ownership') in ['owned_charging', 'start_requested'] %}
+        {% set goal_complete = bridge_goal and goal_context_valid and goal == 'reached' %}
+        {% set plan_expired = goal_end > 0 and as_timestamp(now()) >= goal_end and not goal_extension %}
+        {% set complete_active = this.state == 'ACTIVE' and (goal_complete or plan_expired) %}
+        {% if complete_active %}
           COMPLETED
         {% elif bridge %}
           {# Bridge: only an observed charging signal may start ACTIVE.
              A charging pause retains ACTIVE while plugged in; unplugging
              returns to PLANNED, not COMPLETED. #}
-          {% if previous == 'ACTIVE' and active_window_open and plugged and (charging or session_confirmed) %}
+          {% if previous == 'ACTIVE' and (active_window_open or goal_extension)
+            and plugged and (charging or session_confirmed) %}
             ACTIVE
+          {% elif goal == 'reached' %}
+            {% if previous == 'COMPLETED' %}COMPLETED{% else %}IDLE{% endif %}
           {% elif charging and plugged and (candidate_window_open or (active_window_open and active_id not in [none, '', 'unknown', 'unavailable'])) %}
             ACTIVE
           {% elif previous == 'COMPLETED' and not candidate %}
@@ -4162,12 +4255,26 @@
           {% set active_end_raw =
             this.attributes.get('active_plan_end')
           %}
-          {% set reached =
-            active_end_raw not in [none, '', 'unknown', 'unavailable']
-            and as_timestamp(now()) >= as_timestamp(active_end_raw)
-          %}
+          {% set goal = states('sensor.itme_energikompas_ev_soc_goal_status') %}
+          {% set bridge_goal = is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+            and is_state('input_select.itme_energikompas_ev_source_mode', 'ITME EV Bridge') %}
+          {% set goal_start = as_timestamp(this.attributes.get('active_plan_start'), 0) %}
+          {% set goal_end = as_timestamp(this.attributes.get('active_plan_end'), 0) %}
+          {% set goal_plan = this.attributes.get('active_plan_id') %}
+          {% set goal_context_valid = goal_start > 0 and goal_start <= as_timestamp(now())
+            and goal_end > goal_start and goal_plan not in [none, '', 'unknown', 'unavailable'] %}
+          {% set goal_extension = bridge_goal and goal == 'pending' and goal_context_valid
+            and is_state('binary_sensor.itme_ev_plugged_in', 'on')
+            and is_state('binary_sensor.itme_ev_charging', 'on')
+            and is_state('input_boolean.itme_energikompas_ev_control_enabled', 'on')
+            and states('sensor.itme_energikompas_ev_source_status') in ['ready', 'degraded']
+            and is_state('input_select.itme_energikompas_ev_control_fault', 'none')
+            and states('input_select.itme_energikompas_ev_control_ownership') in ['owned_charging', 'start_requested'] %}
+          {% set goal_complete = bridge_goal and goal_context_valid and goal == 'reached' %}
+          {% set plan_expired = goal_end > 0 and as_timestamp(now()) >= goal_end and not goal_extension %}
+          {% set complete_active = this.state == 'ACTIVE' and (goal_complete or plan_expired) %}
 
-          {% if previous == 'ACTIVE' and reached %}
+          {% if complete_active %}
             {{ this.attributes.get('active_plan_id') }}
           {% else %}
             {{ old }}
@@ -4179,12 +4286,26 @@
           {% set active_end_raw =
             this.attributes.get('active_plan_end')
           %}
-          {% set reached =
-            active_end_raw not in [none, '', 'unknown', 'unavailable']
-            and as_timestamp(now()) >= as_timestamp(active_end_raw)
-          %}
+          {% set goal = states('sensor.itme_energikompas_ev_soc_goal_status') %}
+          {% set bridge_goal = is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+            and is_state('input_select.itme_energikompas_ev_source_mode', 'ITME EV Bridge') %}
+          {% set goal_start = as_timestamp(this.attributes.get('active_plan_start'), 0) %}
+          {% set goal_end = as_timestamp(this.attributes.get('active_plan_end'), 0) %}
+          {% set goal_plan = this.attributes.get('active_plan_id') %}
+          {% set goal_context_valid = goal_start > 0 and goal_start <= as_timestamp(now())
+            and goal_end > goal_start and goal_plan not in [none, '', 'unknown', 'unavailable'] %}
+          {% set goal_extension = bridge_goal and goal == 'pending' and goal_context_valid
+            and is_state('binary_sensor.itme_ev_plugged_in', 'on')
+            and is_state('binary_sensor.itme_ev_charging', 'on')
+            and is_state('input_boolean.itme_energikompas_ev_control_enabled', 'on')
+            and states('sensor.itme_energikompas_ev_source_status') in ['ready', 'degraded']
+            and is_state('input_select.itme_energikompas_ev_control_fault', 'none')
+            and states('input_select.itme_energikompas_ev_control_ownership') in ['owned_charging', 'start_requested'] %}
+          {% set goal_complete = bridge_goal and goal_context_valid and goal == 'reached' %}
+          {% set plan_expired = goal_end > 0 and as_timestamp(now()) >= goal_end and not goal_extension %}
+          {% set complete_active = this.state == 'ACTIVE' and (goal_complete or plan_expired) %}
 
-          {% if previous == 'ACTIVE' and reached %}
+          {% if complete_active %}
             {{ this.attributes.get('active_plan_start') }}
           {% else %}
             {{ old }}
@@ -4196,13 +4317,27 @@
           {% set active_end_raw =
             this.attributes.get('active_plan_end')
           %}
-          {% set reached =
-            active_end_raw not in [none, '', 'unknown', 'unavailable']
-            and as_timestamp(now()) >= as_timestamp(active_end_raw)
-          %}
+          {% set goal = states('sensor.itme_energikompas_ev_soc_goal_status') %}
+          {% set bridge_goal = is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+            and is_state('input_select.itme_energikompas_ev_source_mode', 'ITME EV Bridge') %}
+          {% set goal_start = as_timestamp(this.attributes.get('active_plan_start'), 0) %}
+          {% set goal_end = as_timestamp(this.attributes.get('active_plan_end'), 0) %}
+          {% set goal_plan = this.attributes.get('active_plan_id') %}
+          {% set goal_context_valid = goal_start > 0 and goal_start <= as_timestamp(now())
+            and goal_end > goal_start and goal_plan not in [none, '', 'unknown', 'unavailable'] %}
+          {% set goal_extension = bridge_goal and goal == 'pending' and goal_context_valid
+            and is_state('binary_sensor.itme_ev_plugged_in', 'on')
+            and is_state('binary_sensor.itme_ev_charging', 'on')
+            and is_state('input_boolean.itme_energikompas_ev_control_enabled', 'on')
+            and states('sensor.itme_energikompas_ev_source_status') in ['ready', 'degraded']
+            and is_state('input_select.itme_energikompas_ev_control_fault', 'none')
+            and states('input_select.itme_energikompas_ev_control_ownership') in ['owned_charging', 'start_requested'] %}
+          {% set goal_complete = bridge_goal and goal_context_valid and goal == 'reached' %}
+          {% set plan_expired = goal_end > 0 and as_timestamp(now()) >= goal_end and not goal_extension %}
+          {% set complete_active = this.state == 'ACTIVE' and (goal_complete or plan_expired) %}
 
-          {% if previous == 'ACTIVE' and reached %}
-            {{ this.attributes.get('active_plan_end') }}
+          {% if complete_active %}
+            {{ now().isoformat() if bridge_goal and goal in ['reached', 'pending'] else this.attributes.get('active_plan_end') }}
           {% else %}
             {{ old }}
           {% endif %}
@@ -4213,15 +4348,58 @@
           {% set active_end_raw =
             this.attributes.get('active_plan_end')
           %}
-          {% set reached =
-            active_end_raw not in [none, '', 'unknown', 'unavailable']
-            and as_timestamp(now()) >= as_timestamp(active_end_raw)
-          %}
+          {% set goal = states('sensor.itme_energikompas_ev_soc_goal_status') %}
+          {% set bridge_goal = is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+            and is_state('input_select.itme_energikompas_ev_source_mode', 'ITME EV Bridge') %}
+          {% set goal_start = as_timestamp(this.attributes.get('active_plan_start'), 0) %}
+          {% set goal_end = as_timestamp(this.attributes.get('active_plan_end'), 0) %}
+          {% set goal_plan = this.attributes.get('active_plan_id') %}
+          {% set goal_context_valid = goal_start > 0 and goal_start <= as_timestamp(now())
+            and goal_end > goal_start and goal_plan not in [none, '', 'unknown', 'unavailable'] %}
+          {% set goal_extension = bridge_goal and goal == 'pending' and goal_context_valid
+            and is_state('binary_sensor.itme_ev_plugged_in', 'on')
+            and is_state('binary_sensor.itme_ev_charging', 'on')
+            and is_state('input_boolean.itme_energikompas_ev_control_enabled', 'on')
+            and states('sensor.itme_energikompas_ev_source_status') in ['ready', 'degraded']
+            and is_state('input_select.itme_energikompas_ev_control_fault', 'none')
+            and states('input_select.itme_energikompas_ev_control_ownership') in ['owned_charging', 'start_requested'] %}
+          {% set goal_complete = bridge_goal and goal_context_valid and goal == 'reached' %}
+          {% set plan_expired = goal_end > 0 and as_timestamp(now()) >= goal_end and not goal_extension %}
+          {% set complete_active = this.state == 'ACTIVE' and (goal_complete or plan_expired) %}
 
-          {% if previous == 'ACTIVE' and reached %}
+          {% if complete_active %}
             {{ this.attributes.get('active_plan_cost_dkk') }}
           {% else %}
             {{ old }}
+          {% endif %}
+
+        completed_plan_reason: >-
+          {% set goal = states('sensor.itme_energikompas_ev_soc_goal_status') %}
+          {% set bridge_goal = is_state('input_boolean.itme_energikompas_ev_integration_enabled', 'on')
+            and is_state('input_select.itme_energikompas_ev_source_mode', 'ITME EV Bridge') %}
+          {% set goal_start = as_timestamp(this.attributes.get('active_plan_start'), 0) %}
+          {% set goal_end = as_timestamp(this.attributes.get('active_plan_end'), 0) %}
+          {% set goal_plan = this.attributes.get('active_plan_id') %}
+          {% set goal_context_valid = goal_start > 0 and goal_start <= as_timestamp(now())
+            and goal_end > goal_start and goal_plan not in [none, '', 'unknown', 'unavailable'] %}
+          {% set goal_extension = bridge_goal and goal == 'pending' and goal_context_valid
+            and is_state('binary_sensor.itme_ev_plugged_in', 'on')
+            and is_state('binary_sensor.itme_ev_charging', 'on')
+            and is_state('input_boolean.itme_energikompas_ev_control_enabled', 'on')
+            and states('sensor.itme_energikompas_ev_source_status') in ['ready', 'degraded']
+            and is_state('input_select.itme_energikompas_ev_control_fault', 'none')
+            and states('input_select.itme_energikompas_ev_control_ownership') in ['owned_charging', 'start_requested'] %}
+          {% set goal_complete = bridge_goal and goal_context_valid and goal == 'reached' %}
+          {% set plan_expired = goal_end > 0 and as_timestamp(now()) >= goal_end and not goal_extension %}
+          {% set complete_active = this.state == 'ACTIVE' and (goal_complete or plan_expired) %}
+          {% if complete_active and goal_complete %}
+            Lademålet er nået
+          {% elif complete_active and bridge_goal and goal == 'pending' %}
+            Estimeret sluttid passeret; lademålet er ikke nået, og opladningen kan ikke fortsætte
+          {% elif complete_active %}
+            Den estimerede sluttid er nået
+          {% else %}
+            {{ this.attributes.get('completed_plan_reason', '') }}
           {% endif %}
 
         lifecycle_reason: >-
@@ -4231,13 +4409,16 @@
           {% set charging = is_state('binary_sensor.itme_ev_charging', 'on') %}
           {% set active_end = as_timestamp(this.attributes.get('active_plan_end'), 0) %}
           {% if this.state == 'COMPLETED' %}
-            Ladeplanen er afsluttet
+            {{ this.attributes.get('completed_plan_reason') or 'Ladeplanen er afsluttet' }}
           {% elif this.state == 'IDLE' and is_state('sensor.itme_energikompas_ev_beslutning', 'Deadline kan ikke nås') %}
             {% if bridge and not plugged %}
               Bilen er ikke tilsluttet, og den resterende tid er for kort til at nå ladefristen
             {% else %}
               Ingen gyldig ladeplan – den resterende tid er for kort til at nå ladefristen
             {% endif %}
+          {% elif this.state == 'ACTIVE' and active_end > 0 and as_timestamp(now()) >= active_end
+            and states('sensor.itme_energikompas_ev_soc_goal_status') == 'pending' %}
+            Estimeret sluttid passeret; fortsætter til lademålet
           {% elif this.state == 'ACTIVE' and active_end > 0 and as_timestamp(now()) >= active_end %}
             Den aktive plans sluttid er nået
           {% elif bridge and this.state == 'ACTIVE' and not plugged %}
@@ -4377,7 +4558,8 @@
               'Det planlagte ladeforløb er afsluttet.'
             %}
             {% set event.reason =
-              'Det gemte sluttidspunkt for den aktive ladeplan er nået.'
+              state_attr('sensor.itme_energikompas_ev_plan_lifecycle', 'completed_plan_reason')
+                | default('Den aktive ladeplan er afsluttet', true)
             %}
             {% set event.enabled = is_state(
               'input_boolean.itme_energikompas_notify_n1003_opladning_stop',
