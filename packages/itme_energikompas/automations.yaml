@@ -947,8 +947,15 @@
                 {% endif %}
                 {% set start_ts = as_timestamp(start, none) %}
                 {% set end_ts = as_timestamp(end, none) %}
+                {% set goal = states('sensor.itme_energikompas_ev_soc_goal_status') %}
+                {% set soc = states('sensor.itme_ev_soc') | float(none) %}
+                {% set target_soc = states('input_number.itme_ev_target_soc') | float(none) %}
+                {% set reached = is_state('sensor.itme_ev_charging_target_method', 'target_soc')
+                  and soc is not none and target_soc is not none
+                  and 0 <= soc <= 100 and 0 <= target_soc <= 100 and soc >= target_soc %}
                 {{
-                  is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
+                  not reached and goal != 'reached'
+                  and is_state('binary_sensor.itme_energikompas_ev_ladning_anbefalet', 'on')
                   and plan_id not in [none, '', 'unknown', 'unavailable', 'none']
                   and start_ts is not none and end_ts is not none
                   and start_ts <= now_ts < end_ts
