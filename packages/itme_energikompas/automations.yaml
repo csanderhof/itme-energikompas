@@ -610,6 +610,8 @@
     ladestatus, capabilities, ownership og persistent retry protection.
   mode: queued
   max: 20
+  trace:
+    stored_traces: 1000
 
   triggers:
     - trigger: homeassistant
@@ -1023,6 +1025,8 @@
     Registrerer START/STOP-timeout og frigiver ownership uden automatisk retry.
   mode: queued
   max: 5
+  trace:
+    stored_traces: 50
 
   triggers:
     - trigger: state
